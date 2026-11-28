@@ -1,44 +1,62 @@
 # VOID OS — პროგრესის ანგარიში
 
-ბოლო განახლება: 2026-11-28, 15:15 UTC · სტატუსი: **Experimental, აუდიტი არ ჩატარებულა**
+ბოლო განახლება: 2026-11-28, 15:30 UTC · სტატუსი: **Experimental, აუდიტი არ ჩატარებულა**
 
 > სისტემა არ არის „სრულად უსაფრთხო“ ან „გაუტეხავი“. ქვემოთ ცალ-ცალკეა
 > ჩამოთვლილი, რა არის **რეალურად შემოწმებული** და რა — **არა** (§6).
 
-## ★ მიმდინარე მდგომარეობა (2026-11-28, 15:15 UTC)
+## ★ მიმდინარე მდგომარეობა (2026-11-28, 15:30 UTC)
 
-**Branch-ები (main-ში merge არ მომხდარა — ყველა ცვლილება ტესტირებას ელოდება):**
+> სამუშაო წესები, დიზაინი, არქიტექტურული გადაწყვეტილებები და CI-ის თავისებურებები — **CLAUDE.md**.
 
-| Branch | ბოლო commit | ბოლო შედეგი |
+### Build-ები
+
+| Branch | commit | მდგომარეობა |
 | --- | --- | --- |
-| `main` | `78bd4be` | checks ✅ · ISO ✅ · SHA-256 ✅ · VM offline/online ✅ · BIOS ✅ · UEFI/SB ⚠️ (IPv6 — იხ. ქვემოთ) |
-| `phase2/security` | `b16194e` | ⏳ რეგრესიული run (ISO აწყობა) |
-| `phase3/design` | `86b021c` | checks ✅ · ISO ✅ · ⏳ VM ტესტები + design tour |
-| `phase4/apps` | `ad0ac32` | checks ✅ · ISO ✅ · ⏳ VM ტესტები |
+| `main` | `78bd4be` (+ docs) | checks ✅ · ISO ✅ · SHA-256 ✅ · VM offline/online ✅ · BIOS ✅ · UEFI/SB — IPv6 (firmware, იხ. ქვემოთ) |
+| `phase2/security` | `b16194e` | ⏳ run 46157850100 (რეგრესიული) |
+| `phase3/design` | `edf49e7` | ⏳ run [46159586582](https://github.com/giookujava/voidos/actions/runs/46159586582) — checks ✅, ISO და დიზაინის ტესტი მიმდინარეობს |
+| `phase4/apps` | `ad0ac32` | checks ✅ · ISO ✅ · VM: იგივე ღია პრობლემები, რაც phase2-ში |
 
-**ახლად დადასტურებული (VM-ში, რეალური შემოწმებით):**
+main-ში merge არ მომხდარა (გარდა firmware ტესტებისა, თქვენი თანხმობით).
 
-* ✅ **LUKS2 Persistent Storage** — passphrase ჩატვირთვისას, `persistence/encryption/swap = protected` (phase2, run 46154…).
-* ✅ **UEFI firmware ჰიპოთეზა დადასტურდა** — 3 IPv6 frame hardware MAC-ით OS-მდე (OVMF/PXE); VOID OS არაფერს აგზავნის. UEFI ტესტი ✅. რისკი რეალურ კომპიუტერზეც არსებობს → THREAT-MODEL T35 / SECURITY KI-10: firmware-ში network boot (PXE) გამორთეთ.
-* ✅ **Secure Boot ჯაჭვი მუშაობს** (shim → GRUB → kernel ჩაიტვირთა, Tor დაუკავშირდა).
-* ✅ **GNOME იწყება**, SR-01 დიალოგი ჩნდება, lock screen პაროლს ითხოვს და არასწორს უარყოფს.
-* ✅ **setuid inventory** — 15 სტანდარტული Debian ფაილი, `sudo`/`doas`/`pkexec` — არა.
-* ✅ CI: ყველა Action SHA-ზე, base image digest-ზე; არცერთ job-ს ჩაწერის უფლება აღარ აქვს (phase3).
+### რეალურად შემოწმებული (VM-ში)
 
-**ღია (დიაგნოსტიკა დამატებულია, შედეგს ველოდები):**
+* fail-closed firewall, Tor, DNS Tor-ით, IPv6 გამორთვა, swap არ არის, amnesic სესია,
+  kernel hardening, MAC რანდომიზაცია, Network Failure Test (offline ≠ protected).
+* **LUKS2 Persistent Storage** — passphrase ჩატვირთვისას ✅.
+* **BIOS** ჩატვირთვა + გარე pcap leak-შემოწმება ✅; **UEFI** ✅ (firmware-ის 3 IPv6
+  frame OS-მდე — VOID OS არა); **Secure Boot ჯაჭვი** ჩაიტვირთა.
+* GNOME იწყება; SR-01 დიალოგი ჩნდება; lock screen პაროლს ითხოვს, არასწორს უარყოფს.
+* GRUB-ის VOID OS თემა (რეალური სქრინშოტი). Privacy Status indicator ზედა ზოლში მუშაობს.
+* setuid inventory: 15 სტანდარტული ფაილი, sudo/doas/pkexec — არა.
 
-* `privileges=warning` — მიზეზი ჯერ უცნობია (pkexec არ არის; სავარაუდოდ მოულოდნელი ჯგუფი).
-* IPv6 „OS-ის შემდეგ" BIOS/SB-ში — სავარაუდოდ QEMU slirp-ის router advertisement (52:55:… MAC); ტესტი ახლა source MAC-ს აჩვენებს.
-* GUI: session password ველში ვერ იწერება → unlock და Tor Browser-ის ნაბიჯი ამიტომ ვერ სრულდება.
-* Design tour: პირველი artifact არასრული იყო (76 KB) — retry + annotation დამატებულია.
+### ღია პრობლემები (პრიორიტეტით)
 
-**სქრინშოტები (მხოლოდ GitHub Artifacts, OCR privacy gate):** run
-[46149826451](https://github.com/giookujava/voidos/actions/runs/46149826451) → Artifacts →
-`gui-screenshots` (რეალური GNOME სესია) · `design-screenshots` (არასრული). ახალი სრული ნაკრები —
-phase3 run 46154639307 დასრულების შემდეგ.
+1. **დიზაინი (phase3):** პირველ სქრინშოტებზე desktop ერთფეროვანია, Dock/იკონები არ ჩანს,
+   01–06 იდენტურია (std-VGA-ს „გაყინული" კადრი), lock screen-ზე Debian-ის avatar.
+   გამოსწორება `edf49e7`: PNG-ად დარენდერებული wallpaper/icons/avatar, virtio-gpu,
+   რეალური დიზაინის შემოწმებები (ცარიელი/იდენტური/გაყინული კადრი, wallpaper, Dock state,
+   About, lock). შედეგს ველოდები.
+2. `privileges=warning` — მიზეზი ჯერ არ ჩანს (pkexec არ არის; სავარაუდოდ ზედმეტი ჯგუფი).
+3. GUI: session password დიალოგში ვერ იწერება/ვერ იგზავნება → unlock, Tor Browser ტესტი.
+   phase3-ში: ღილაკზე დაჭერა + virtio-gpu (phase2-ში გადასატანია).
+4. IPv6 „OS-ის შემდეგ" BIOS/SB-ში — სავარაუდოდ QEMU slirp RA; ტესტი source MAC-ს აჩვენებს.
+5. Tor Browser-ის AppArmor (SR-07), დროის სინქრონიზაცია (SR-09), RAM wipe, dm-verity.
 
-**Phase 2 PR:** ჯერ არა — phase2-ის რეგრესიული ტესტები ჯერ უნდა გავიდეს.
+### დასრულებული ამ სესიაში
 
+Phase 1 ISO + ტესტები; Phase 2: SR-01..SR-14 გამოსწორებები, SHA/digest pinning, setuid
+inventory, მოწყვლადობების სკანერი, LUKS2/desktop/firmware/GUI ტესტები, CI annotation-ები,
+ჩაწერის უფლების მოხსნა, OCR privacy gate; Phase 3: თემა, wallpaper, icons, dock, GRUB,
+indicator, avatar, დიზაინის ტესტი; Phase 4: Dashboard, API კონტრაქტები.
+
+### თქვენი გადაწყვეტილება საჭიროა
+
+* Phase 2 PR და merge — მხოლოდ phase2-ის სრული ტესტის შემდეგ.
+* დიზაინის დამტკიცება — ახალი სქრინშოტების შემდეგ.
+* GitHub-ის რეკომენდებული პარამეტრები (`docs/ci-security.md`): ruleset `main`-ისთვის.
+* რეალურ კომპიუტერზე ტესტი; release ხელმოწერის გასაღები; სახელის შემოწმება.
 ---
 
 ## 0. მოკლედ
