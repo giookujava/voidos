@@ -1,15 +1,29 @@
 # VOID OS — პროგრესის ანგარიში
 
-ბოლო განახლება: 2026-11-28, ~12:00 UTC · სტატუსი: **Experimental, აუდიტი არ ჩატარებულა**
+ბოლო განახლება: 2026-11-28, ~12:15 UTC · სტატუსი: **Experimental, აუდიტი არ ჩატარებულა**
 
-> სისტემა არ არის „სრულად უსაფრთხო“ ან „გაუტეხავი“. ყველა დაცვის მექანიზმი
-> **გადაუმოწმებლად** ითვლება, სანამ ISO VM ტესტებს არ გაივლის.
+> სისტემა არ არის „სრულად უსაფრთხო“ ან „გაუტეხავი“. ქვემოთ ცალ-ცალკეა
+> ჩამოთვლილი, რა არის **რეალურად შემოწმებული** და რა — **არა** (§6).
+
+## 0. მოკლედ
+
+**Phase 1-ის პირველი ფუნქციონირებადი ISO აეწყო და VM ტესტები გაიარა.**
+
+| | |
+| --- | --- |
+| Run | [46141970054](https://github.com/giookujava/voidos/actions/runs/46141970054) (`9ab17cc`) — checks ✅ · iso ✅ · vm-tests ✅ |
+| ფაილი | `void-os-0.1.0-experimental+12-amd64.iso` (1 375 084 544 ბაიტი, ~1.3 GB) |
+| SHA-256 | `87a3cebb9788579370dc325e1f6249b8b6156509e634280fbfad848de0d5a897` |
+| `sha256sum -c` | ✅ build-ის შემდეგ · ✅ artifact-ის გადაცემის შემდეგ |
+| ჩამოტვირთვა | run-ის გვერდი → **Artifacts → void-os-iso** (GitHub-ზე შესვლა საჭიროა; ინახება 7 დღე) |
+| VM online | `overall=protected` — firewall, tor, dns, ipv6, swap, encryption, live, kernel, mac = protected; apparmor = warning; integrity = unverified |
+| VM offline | `overall=warning`, `tor=warning` — Tor-ის გარეშე სისტემა **არ** აცხადებს დაცვას ✅ |
 
 ## 1. Phase-ების სტატუსი
 
 | Phase | სტატუსი | Branch |
 | --- | --- | --- |
-| 1 — Foundation | კოდი და დოკუმენტაცია მზადაა; **ISO build მიმდინარეობს** (იხ. §3) | `main` |
+| 1 — Foundation | **ISO აეწყო, VM ტესტები ✅**; დარჩა: firmware (BIOS/UEFI/SB) ტესტები, GNOME/Tor Browser VM-ში, leak ტესტები | `main` |
 | 2 — Security | შიდა მიმოხილვა + გამოსწორებები მზადაა; CI checks ✅; boot ტესტი საჭიროა | `phase2/security` |
 | 3 — Design & Branding | თემა, wallpaper, icons, dock, GRUB თემა, top-bar indicator; boot ტესტი საჭიროა | `phase3/design` |
 | 4 — Applications | არქიტექტურა, API კონტრაქტები, Privacy Dashboard პროტოტიპი | `phase4/apps` |
@@ -55,7 +69,7 @@ merge-ის მცდელობა უარყო უფლებები�
 | 5 | `2ee18be` | ❌ iso (~8 წთ) | `tor+https` APT წყაროები build-ის დროს (§4) |
 | 6 | `4c987c4` | ❌ post-build check | **live-build დასრულდა წარმატებით** („Build completed successfully“); ჩემმა შემოწმებამ grub.cfg-ის კომენტარში სიტყვა `@PLACEHOLDER@` იპოვა (ყალბი დადებითი) |
 | 7 | `0676ad8` | ✅ **ISO აეწყო** · ❌ vm-tests | VM ტესტმა ISO-ში `/live/vmlinuz` ვერ იპოვა (live-build ფაილს kernel-ის ვერსიას არქმევს) — ტესტის სკრიპტის ხარვეზი, ჩატვირთვამდე |
-| 8 | `9ab17cc` | ⏳ მიმდინარეობს | VM ტესტი ISO-ში kernel/initrd-ის ნამდვილ სახელებს პოულობს |
+| 8 | `9ab17cc` | ✅ **ყველაფერი გავიდა** | checks, iso, sha256 ×2, VM offline + online |
 
 ### პირველი წარმატებული ISO (run 7 — [46140667640](https://github.com/giookujava/voidos/actions/runs/46140667640))
 
@@ -66,7 +80,7 @@ merge-ის მცდელობა უარყო უფლებები�
 | SHA-256 | `e569bfb1dee0eadedba7923414ed62d7b3a37cff4e8dd34201df83fe968e993f` |
 | `sha256sum -c` | ✅ build-ის შემდეგ · ✅ artifact-ის გადაცემის შემდეგ |
 | ჩამოტვირთვა | run-ის გვერდი → **Artifacts → void-os-iso** (GitHub-ზე შესვლა საჭიროა; ინახება 7 დღე) |
-| VM ტესტი | ❌ ჯერ არ ჩატვირთულა (run 8 ამოწმებს) — **ეს ISO გადაუმოწმებელია** |
+| VM ტესტი | ამ ISO-ზე არ გაშვებულა — გამოიყენეთ run 8-ის ISO (§0) |
 
 წარმატებულად გავიდა: unit-ტესტები, static checks (container-ში **10/10, 0 გამოტოვებული**:
 ShellCheck, `nft -c`, `tor --verify-config`, `dconf compile` …), Tor Browser-ის ჩამოტვირთვა
@@ -108,31 +122,55 @@ squashfs და ISO-ს შექმნა (run 6).
 | --- | --- | --- |
 | Unit: void-status (27) | CI `main` | ✅ |
 | Unit: vulnerability scanner (version compare) | CI `phase2` | ✅ |
-| Unit: dashboard model + API contract | CI `phase4` | ⏳ |
-| Static checks (ShellCheck, compile, dconf, secrets, LF, hooks, cmdline, setuid) | CI | ✅ (`main`, `phase2`) |
+| Unit: dashboard model + API contract | CI `phase4` | ✅ |
+| Static checks (ShellCheck, compile, `nft -c`, `tor --verify-config`, dconf, secrets, LF, hooks) | CI container | ✅ 10/10, 0 გამოტოვებული |
 | Negative ტესტები (secret scan, cmdline) | ლოკალურად | ✅ |
-| ISO build | CI | ⏳ |
-| SHA-256 (`sha256sum -c`) | CI, build-ის შემდეგ | ⏳ |
-| VM boot offline / online (`boot-smoke.sh`) | CI | ⏳ — **შენიშვნა:** kernel პირდაპირ გადაეცემა QEMU-ს, ანუ bootloader-ს **არ** ამოწმებს |
+| ISO build | CI | ✅ (run 8) |
+| SHA-256 (`sha256sum -c`) | CI | ✅ ×2 |
+| VM boot offline / online (`boot-smoke.sh`) | CI | ✅ ✅ — **შენიშვნა:** kernel პირდაპირ გადაეცემა QEMU-ს, ანუ bootloader-ს **არ** ამოწმებს |
 | VM boot BIOS / UEFI / UEFI Secure Boot (`firmware-boot.sh`) | branch `phase1/firmware-boot-tests` | დაწერილია, unit-ტესტები ✅; ISO-ზე გაშვებას `main`-ში merge სჭირდება |
 | Leak ტესტები ჩატვირთულ სისტემაში | ხელით | არ ჩატარებულა |
 | რეალურ კომპიუტერზე USB boot | თქვენ | არ ჩატარებულა |
 
 ### რეალურად შემოწმებულია / არ არის შემოწმებული
 
-* **შემოწმებულია:** void-status-ის ლოგიკა (unit), სკრიპტების სინტაქსი და
-  ShellCheck, საიდუმლო გასაღებების არარსებობა, Tor Browser-ის ხელმოწერა
-  (CI build-ის დროს), Debian პაკეტების ხელმოწერები (apt, build-ის დროს).
-* **არ არის შემოწმებული (ISO ჯერ არ ჩატვირთულა):** fail-closed firewall,
-  Kill Switch, DNS/IPv6 leak დაცვა, MAC რანდომიზაცია, AppArmor, LUKS2
-  persistence, Secure Boot, ეკრანის დაბლოკვა, დიზაინის კომპონენტები.
+**✅ რეალურად შემოწმებულია** (QEMU VM-ში, `void-status`-ის რეალური შემოწმებებით, run 8):
 
-## 7. დარჩენილი დავალებები
+| ფუნქცია | როგორ შემოწმდა |
+| --- | --- |
+| Fail-closed firewall ჩატვირთულია | nftables-ის ცოცხალი ruleset: drop policy input/output/forward + Tor-only egress |
+| Tor კავშირი | control socket: bootstrap 100 % + circuit established |
+| DNS Tor-ით | resolv.conf → 127.0.0.1 + Tor DNSPort 127.0.0.1:53 + firewall |
+| IPv6 გამორთულია | kernel-ში არ არსებობს (`ipv6.disable=1`) |
+| Swap არ გამოიყენება | `/proc/swaps` ცარიელია |
+| Amnesic live სესია | root = overlay RAM-ში, `boot=live` |
+| Kernel hardening | 9 sysctl + boot პარამეტრები + NX |
+| MAC რანდომიზაცია | ინტერფეისის მისამართი userspace-ის მიერაა დაყენებული (არა hardware) |
+| Network Failure Test | ქსელის გარეშე `overall` ≠ protected |
+| ISO-ს მთლიანობა | `sha256sum -c` ×2 |
+| Tor Browser-ის ხელმოწერა | pinned გასაღები, build-ის დროს |
+| Debian პაკეტების ხელმოწერები | apt, build-ის დროს |
+| კოდის ხარისხი | unit-ტესტები, ShellCheck, `nft -c`, `tor --verify-config`, `dconf compile`, secret scan |
 
-1. ISO build-ის დასრულება → VM ტესტები → SHA-256 → ბმული (მიმდინარეობს).
-2. UEFI VM ტესტი (QEMU + OVMF) — დასამატებელია `tests/vm/boot-smoke.sh`-ში.
-3. Phase 2/3/4 branch-ების boot ტესტი და merge (**თქვენი თანხმობით**).
-4. SR-01 (სესიის პაროლი), SR-07 (AppArmor), SR-09 (დრო), SR-10 (pinning).
+**❌ ჯერ არ არის შემოწმებული:**
+
+* BIOS / UEFI / **Secure Boot** ჩატვირთვა (VM ტესტი kernel-ს პირდაპირ უშვებს; ნამდვილი
+  firmware ტესტები `phase1/firmware-boot-tests`-შია, merge-ს ელოდება)
+* **GNOME desktop** (ტესტი `multi-user.target`-ში ჩერდება), Dock, დიზაინი
+* **Tor Browser-ის გაშვება** სისტემურ Tor-თან
+* Kill Switch Tor-ის **გაჩერებისას**; leak ტესტები სისტემის შიგნით (`in-vm-leak-test.sh`)
+* LUKS2 Persistent Storage; ეკრანის დაბლოკვა (KI-1)
+* AppArmor — VM-მა დაადასტურა, რომ Tor Browser **არ** არის შეზღუდული (KI-2, warning)
+* System integrity (dm-verity) — `unverified`, როგორც მოსალოდნელი იყო (KI-6)
+* რეალური კომპიუტერი; დამოუკიდებელი აუდიტი
+
+## 7. დარჩენილი დავალებები (პრიორიტეტით)
+
+1. `phase1/firmware-boot-tests`-ის merge (**თქვენი თანხმობა**) → BIOS/UEFI/Secure Boot + გარე pcap leak ტესტი.
+2. GNOME-ის და Tor Browser-ის შემოწმება VM-ში (graphical target).
+3. Phase 2/3/4 branch-ების ISO + VM ტესტი, შემდეგ merge (**თქვენი თანხმობით**).
+4. SR-01 (სესიის პაროლი, High), SR-07 (AppArmor), SR-09 (დრო), SR-10 (pinning).
+5. რეალურ კომპიუტერზე USB ტესტი.
 
 ## 8. თქვენი ჩართულობა საჭიროა
 
