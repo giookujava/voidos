@@ -50,8 +50,18 @@ jobs:
       - name: Build ISO in Debian trixie container
         env:
           VOID_VERSION: ${{ github.ref_type == 'tag' && github.ref_name || format('0.1.0-experimental+{0}', github.run_number) }}
-        run: sh build/container-build.sh
+        # Explicit "shell: bash" runs with -o pipefail, so tee cannot hide a failure.
+        shell: bash
+        run: sh build/container-build.sh 2>&1 | tee build-output.log
+      - name: Publish the end of the build log as an annotation
+        if: failure()
+        run: |
+          # Annotations are readable without signing in, unlike job logs.
+          tail -n 80 build-output.log | sed -e 's/\x1b\[[0-9;]*m//g' -e 's/\r//g' -e 's/%/%25/g' \
+            | awk 'BEGIN{ORS="%0A"} {print}' > tail.txt
+          echo "::error title=build output (last 80 lines)::$(cat tail.txt)"
       - name: Upload ISO, SBOM and checksums
+        if: success()
         uses: actions/upload-artifact@v4
         with:
           name: void-os-iso
@@ -60,6 +70,15 @@ jobs:
             build/logs/**
           retention-days: 7
           if-no-files-found: error
+      - name: Upload build logs
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: void-os-build-logs
+          path: |
+            build-output.log
+            build/logs/**
+          retention-days: 7
 
   vm-tests:
     needs: iso
