@@ -6,7 +6,7 @@
 set -u
 
 REPO=$(cd "$(dirname "$0")/../.." && pwd)
-cd "${REPO}"
+cd "${REPO}" || exit 1
 
 pass=0; fail=0; skip=0
 ok()   { pass=$((pass + 1)); printf 'PASS    %s\n' "$1"; }
