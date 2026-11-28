@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE policyconfig PUBLIC "-//freedesktop//DTD PolicyKit Policy Configuration 1.0//EN"
+ "http://www.freedesktop.org/standards/PolicyKit/1/policyconfig.dtd">
+<!-- CONTRACT ONLY (Phase 4 design). Not installed in the image yet.
+     Only the active local session may use the helper; remote and inactive
+     sessions are always denied. VOID OS has no admin account, so
+     "auth_admin" would mean "never" — actions that are safe for the person at
+     the keyboard are "yes" for the active session and enforce their own
+     restrictions inside the helper (boot device only, validated input). -->
+<policyconfig>
+  <vendor>VOID OS</vendor>
+
+  <action id="org.voidos.helper.session-password">
+    <description>Set the session password</description>
+    <message>Setting the screen-lock password requires the local session</message>
+    <defaults><allow_any>no</allow_any><allow_inactive>no</allow_inactive><allow_active>yes</allow_active></defaults>
+  </action>
+
+  <action id="org.voidos.helper.persistence">
+    <description>Create or change Encrypted Persistent Storage on the VOID OS USB stick</description>
+    <message>Managing Persistent Storage requires the local session</message>
+    <defaults><allow_any>no</allow_any><allow_inactive>no</allow_inactive><allow_active>yes</allow_active></defaults>
+  </action>
+
+  <action id="org.voidos.helper.bridges">
+    <description>Configure Tor bridges</description>
+    <message>Configuring Tor bridges requires the local session</message>
+    <defaults><allow_any>no</allow_any><allow_inactive>no</allow_inactive><allow_active>yes</allow_active></defaults>
+  </action>
+</policyconfig>

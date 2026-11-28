@@ -1,0 +1,66 @@
+<!DOCTYPE node PUBLIC "-//freedesktop//DTD D-BUS Object Introspection 1.0//EN"
+ "http://www.freedesktop.org/standards/dbus/1.0/introspect.dtd">
+<!--
+  VOID OS privileged helper — CONTRACT ONLY (Phase 4 design, not implemented).
+
+  Service: org.voidos.Helper1 on the system bus, object /org/voidos/Helper1.
+  Implementation: small Rust daemon, D-Bus activated, runs as root under a
+  strict systemd sandbox. Every method is authorised through polkit
+  (org.voidos.helper.policy) for the *active local session* only.
+
+  Rules for the implementation:
+  * Inputs are validated and typed; no shell is ever invoked with user input.
+  * Device paths are accepted only if they resolve to the device VOID OS
+    booted from (internal disks are always refused).
+  * Passphrases are passed to cryptsetup/chpasswd via stdin, never argv,
+    never logged, and zeroed after use.
+  * No method can change the firewall, torrc security options, AppArmor or
+    the kernel command line.
+-->
+<node>
+  <interface name="org.voidos.Helper1">
+
+    <!-- Welcome Screen: set the session (screen-lock) password. Fixes KI-1. -->
+    <method name="SetSessionPassword">
+      <arg name="password" type="s" direction="in"/>
+    </method>
+
+    <!-- Storage Manager: describe the boot device and free space. Read-only. -->
+    <method name="GetBootDevice">
+      <arg name="info" type="a{sv}" direction="out"/>  <!-- path, model, size, free_bytes, has_persistence -->
+    </method>
+
+    <!-- Storage Manager: create LUKS2 persistence on the BOOT device only.
+         features: subset of ["persistent-folder", "network-connections", "keepassxc", "tor-bridges"] -->
+    <method name="CreatePersistence">
+      <arg name="boot_device" type="s" direction="in"/>
+      <arg name="passphrase" type="s" direction="in"/>
+      <arg name="features" type="as" direction="in"/>
+      <arg name="job" type="o" direction="out"/>
+    </method>
+
+    <method name="ChangePersistencePassphrase">
+      <arg name="old_passphrase" type="s" direction="in"/>
+      <arg name="new_passphrase" type="s" direction="in"/>
+    </method>
+
+    <!-- Network Manager app: configure Tor bridges (obfs4 / snowflake). Bridge lines
+         are parsed and validated; arbitrary torrc options are rejected. -->
+    <method name="SetBridges">
+      <arg name="transport" type="s" direction="in"/>  <!-- "none" | "obfs4" | "snowflake" -->
+      <arg name="bridge_lines" type="as" direction="in"/>
+    </method>
+
+    <!-- Long-running operations report progress through a Job object. -->
+    <signal name="JobProgress">
+      <arg name="job" type="o"/>
+      <arg name="fraction" type="d"/>
+      <arg name="message" type="s"/>
+    </signal>
+    <signal name="JobFinished">
+      <arg name="job" type="o"/>
+      <arg name="success" type="b"/>
+      <arg name="error" type="s"/>
+    </signal>
+  </interface>
+</node>

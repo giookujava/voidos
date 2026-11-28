@@ -1,0 +1,10 @@
+#!/usr/bin/python3 -I
+"""Entry point for the VOID OS Privacy Dashboard."""
+import os
+import sys
+
+sys.path.insert(0, os.path.dirname(os.path.realpath(__file__)))
+
+from void_dashboard.app import main  # noqa: E402
+
+sys.exit(main())

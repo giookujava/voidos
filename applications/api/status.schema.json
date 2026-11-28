@@ -1,0 +1,42 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://voidos.invalid/schemas/status-1.json",
+  "title": "VOID OS status report (schema 1)",
+  "description": "Written by void-status.service to /run/void/status.json every 60 s (0644). Consumers (Privacy Dashboard, top-bar indicator, Security Center) MUST treat a missing, malformed, unknown-schema or stale (> 180 s) report as 'unverified', and MUST treat unknown state values as 'unverified'.",
+  "type": "object",
+  "required": ["schema", "generated_at", "overall", "headline", "checks", "warnings"],
+  "properties": {
+    "schema": {"const": 1},
+    "generated_at": {"type": "string", "format": "date-time"},
+    "overall": {"$ref": "#/$defs/state"},
+    "headline": {"type": "string"},
+    "checks": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["id", "title", "state", "summary", "details"],
+        "properties": {
+          "id": {
+            "type": "string",
+            "enum": ["firewall", "tor", "dns", "ipv6", "swap", "persistence", "encryption",
+                     "live", "apparmor", "integrity", "kernel", "mac", "network",
+                     "updates", "tor_browser"]
+          },
+          "title": {"type": "string"},
+          "state": {"$ref": "#/$defs/state"},
+          "summary": {"type": "string"},
+          "details": {"type": "array", "items": {"type": "string"}}
+        },
+        "additionalProperties": false
+      }
+    },
+    "warnings": {"type": "array", "items": {"type": "string"}}
+  },
+  "additionalProperties": false,
+  "$defs": {
+    "state": {
+      "type": "string",
+      "enum": ["protected", "warning", "failed", "unverified", "not_available", "info"]
+    }
+  }
+}

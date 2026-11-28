@@ -4,6 +4,7 @@ set -eu
 
 chmod 0755 /usr/local/bin/tor-browser
 chmod 0755 /usr/lib/void-status/void-status
+chmod 0755 /usr/lib/void-dashboard/void-dashboard
 ln -sf /usr/lib/void-status/void-status /usr/local/bin/void-status
 
 # Tor Browser (if bundled) is root-owned and read-only for users.

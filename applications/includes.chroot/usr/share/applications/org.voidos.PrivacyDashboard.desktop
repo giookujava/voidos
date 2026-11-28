@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=Privacy Dashboard
+Comment=Verified privacy and security status of VOID OS
+Exec=/usr/lib/void-dashboard/void-dashboard
+Icon=org.voidos.PrivacyDashboard
+Terminal=false
+Categories=System;Security;
+StartupNotify=true
