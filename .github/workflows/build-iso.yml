@@ -180,9 +180,19 @@ jobs:
   # Publishes the screenshots to the `ci-screenshots` branch so they can be
   # viewed on GitHub without downloading artifacts. Only this job can write,
   # and only that branch. Pushes made with GITHUB_TOKEN do not start runs.
+  # Human review before anything is published (docs/ci-security.md):
+  # 1. the job only exists when the owner has set the repository variable
+  #    SCREENSHOT_REVIEW_READY=true (after creating the environment below
+  #    with a required reviewer) — otherwise it is skipped and nothing is
+  #    published;
+  # 2. the `screenshot-review` environment pauses the job until the owner has
+  #    looked at the design-screenshots artifact and approved it.
+  # Note: contents: write lets this token push to ANY branch; only branch
+  # protection / rulesets on main (repository settings) enforce more.
   screenshots:
     needs: vm-tests
-    if: always() && needs.vm-tests.result != 'skipped'
+    if: always() && needs.vm-tests.result != 'skipped' && vars.SCREENSHOT_REVIEW_READY == 'true'
+    environment: screenshot-review
     runs-on: ubuntu-24.04
     permissions:
       contents: write
