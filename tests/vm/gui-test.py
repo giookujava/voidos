@@ -210,6 +210,9 @@ class GuiTest:
             cols = row.split("\t")
             if len(cols) == 12 and cols[11].strip():
                 boxes.append((cols[11].strip(), int(cols[6]), int(cols[7]), int(cols[8]), int(cols[9])))
+        # The privacy gate withholds screenshots without OCR text: store it.
+        with open(path[:-4] + ".txt", "w", encoding="utf-8") as fh:
+            fh.write(" ".join(b[0] for b in boxes) + "\n")
         return boxes, size
 
     def fill_field(self, label_regex: str, text: str, label: str) -> bool:

@@ -45,7 +45,14 @@ EOF
 chown -R root:root "${st}"
 chmod 0600 "${st}/var/lib/AccountsService/users/void"
 
+# A partitioned disk (GPT, one partition labelled "persistence"), the layout
+# live-boot documents for persistence volumes.
 rm -f "${out}"
 truncate -s 512M "${out}"
-mkfs.ext4 -q -F -L persistence -d "${st}" "${out}"
+parted -s "${out}" mklabel gpt mkpart persistence ext4 1MiB 100%
+loop=$(losetup -fP --show "${out}")
+trap 'losetup -d "${loop}" 2>/dev/null || true; rm -rf "${st}"' EXIT
+mkfs.ext4 -q -F -L persistence -d "${st}" "${loop}p1"
+losetup -d "${loop}"
+trap 'rm -rf "${st}"' EXIT
 echo "make-design-overlay: ${out} ($(du -sh "${st}" | cut -f1) of design files)"

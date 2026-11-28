@@ -164,7 +164,13 @@ class Tour(gui.GuiTest):
             centre = (w // 2 - 260, h // 2 - 260, w // 2 + 260, h // 2 + 260)
             logo_px = bright_pixels(s2, centre)
             sd = stddev(s2, body)
-            self.record(logo_px > 400 and sd > 3.0, "wallpaper rendered (contours + centred logo)",
+            # A window in the centre (e.g. the dialog still open) would also
+            # produce bright pixels: only judge the wallpaper on a clear desktop.
+            covered = bool(re.search(r"session password|choose a password",
+                                     open(s2[:-4] + ".txt", encoding="utf-8").read(), re.I))
+            self.record(not covered and logo_px > 400 and sd > 3.0,
+                        "wallpaper rendered (contours + centred logo)",
+                        "dialog still covers the desktop" if covered else
                         f"bright pixels in centre={logo_px}, stddev={sd:.1f}")
 
             dock = re.findall(r"void-design: dash-to-dock state=(\S+)(.*)", self.serial_text())
