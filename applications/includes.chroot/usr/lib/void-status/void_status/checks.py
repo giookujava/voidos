@@ -498,9 +498,18 @@ def check_privileges(env: Env, ctx: dict) -> CheckResult:
     if passwd is None or group is None:
         return CheckResult("privileges", title, State.UNVERIFIED, "Account databases could not be read.")
     problems, warnings = [], []
-    for sudo in ("/usr/bin/sudo", "/usr/bin/doas", "/usr/bin/pkexec"):
+    for sudo in ("/usr/bin/sudo", "/usr/bin/doas"):
         if env.exists(sudo):
-            (problems if sudo != "/usr/bin/pkexec" else warnings).append(f"{sudo} is installed")
+            problems.append(f"{sudo} is installed")
+    # pkexec may be pulled in by dependencies; the build removes its setuid bit
+    # (dpkg-statoverride), which makes it unusable for privilege escalation.
+    if env.exists("/usr/bin/pkexec"):
+        try:
+            setuid = bool(os.stat(env.path("/usr/bin/pkexec")).st_mode & 0o4000)
+        except OSError:
+            setuid = True
+        if setuid:
+            warnings.append("/usr/bin/pkexec is setuid root")
     uid0 = [l.split(":")[0] for l in passwd.splitlines()
             if l.count(":") >= 3 and l.split(":")[2] == "0" and l.split(":")[0] != "root"]
     if uid0:

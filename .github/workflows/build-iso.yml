@@ -141,7 +141,7 @@ jobs:
         run: sh tests/vm/boot-smoke.sh "$(ls releases/*/*.iso | head -n 1)" desktop
       - name: Encrypted Persistent Storage test (LUKS2, passphrase at boot)
         if: always()
-        run: sudo sh tests/vm/persistence-test.sh "$(ls releases/*/*.iso | head -n 1)"
+        run: sudo GITHUB_ACTIONS="$GITHUB_ACTIONS" sh tests/vm/persistence-test.sh "$(ls releases/*/*.iso | head -n 1)"
       - name: GUI test (GNOME desktop, session password dialog, lock screen, Tor Browser)
         if: always()
         run: python3 -I tests/vm/gui-test.py "$(ls releases/*/*.iso | head -n 1)" gui-screenshots "$PWD"

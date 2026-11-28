@@ -78,7 +78,15 @@ def write_atomic(path: str, report: Dict[str, object]) -> None:
 def summary_line(report: Dict[str, object]) -> str:
     parts = [f"overall={report['overall']}"]
     parts += [f"{c['id']}={c['state']}" for c in report["checks"]]  # type: ignore[index]
-    return "void-status: " + " ".join(parts)
+    line = "void-status: " + " ".join(parts)
+    # Reasons for everything that is not protected/info, one line each, so the
+    # journal (and the VM tests) show WHY a check is not protected.
+    for c in report["checks"]:  # type: ignore[union-attr]
+        if c["state"] in ("warning", "failed", "unverified"):
+            details = "; ".join(str(d) for d in c.get("details", []))[:300]
+            line += f"\nvoid-status-detail: {c['id']}={c['state']}: {c['summary']}" + \
+                (f" [{details}]" if details else "")
+    return line
 
 
 def render_text(report: Dict[str, object]) -> str:
