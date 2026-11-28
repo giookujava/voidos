@@ -10,7 +10,9 @@ name: build-iso
 on:
   workflow_dispatch:
   push:
-    branches: [main]
+    # Every branch gets unit + static checks; the ISO is only built for main,
+    # version tags and manual runs (see the `if:` on the iso job).
+    branches: ["**"]
     tags: ["v*"]
     paths-ignore:
       - "**.md"
@@ -39,6 +41,7 @@ jobs:
 
   iso:
     needs: checks
+    if: github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/') || github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-24.04
     timeout-minutes: 240
     steps:
