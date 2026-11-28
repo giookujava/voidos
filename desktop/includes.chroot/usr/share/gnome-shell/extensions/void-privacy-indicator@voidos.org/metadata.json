@@ -1,0 +1,7 @@
+{
+  "uuid": "void-privacy-indicator@voidos.org",
+  "name": "VOID Privacy Status",
+  "description": "Top-bar privacy status for VOID OS. Shows only results verified by void-status (/run/void/status.json); anything unverified or stale is shown as Unverified.",
+  "shell-version": ["48"],
+  "version-name": "0.1.0"
+}

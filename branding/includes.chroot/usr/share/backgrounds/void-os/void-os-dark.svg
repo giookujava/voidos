@@ -1,0 +1,38 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 3840 2160" width="3840" height="2160">
+  <title>VOID OS wallpaper — Obsidian &amp; Silver</title>
+  <defs>
+    <!-- One soft radial light only: no neon, no hard gradients. -->
+    <radialGradient id="glow" cx="50%" cy="46%" r="62%">
+      <stop offset="0" stop-color="#1c1d1f"/>
+      <stop offset="0.55" stop-color="#141414"/>
+      <stop offset="1" stop-color="#0c0c0c"/>
+    </radialGradient>
+    <linearGradient id="silver" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#d4d7db" stop-opacity="0.55"/>
+      <stop offset="0.5" stop-color="#a8adb3" stop-opacity="0.18"/>
+      <stop offset="1" stop-color="#6f7378" stop-opacity="0.05"/>
+    </linearGradient>
+  </defs>
+
+  <rect width="3840" height="2160" fill="url(#glow)"/>
+
+  <!-- Abstract silver contour lines sweeping around an empty centre -->
+  <g fill="none" stroke="url(#silver)" stroke-linecap="round">
+    <path stroke-width="2.2" d="M-200 1650 C 700 1350, 1300 1900, 2100 1500 S 3500 900, 4100 1150"/>
+    <path stroke-width="1.6" d="M-200 1720 C 760 1430, 1340 1980, 2140 1580 S 3520 990, 4100 1240"/>
+    <path stroke-width="1.2" d="M-200 1790 C 820 1510, 1380 2060, 2180 1660 S 3540 1080, 4100 1330"/>
+    <path stroke-width="0.9" d="M-200 1860 C 880 1590, 1420 2140, 2220 1740 S 3560 1170, 4100 1420"/>
+    <path stroke-width="1.4" d="M-200 520 C 600 760, 1400 260, 2200 600 S 3400 1000, 4100 640"/>
+    <path stroke-width="1.0" d="M-200 450 C 640 690, 1440 190, 2240 530 S 3440 930, 4100 570"/>
+    <path stroke-width="0.7" d="M-200 380 C 680 620, 1480 120, 2280 460 S 3480 860, 4100 500"/>
+  </g>
+
+  <!-- Centred VOID OS mark (same geometry as branding/logo/void-os-mark.svg) -->
+  <g transform="translate(1920 1000)" fill="none" stroke="#A8ADB3">
+    <circle r="138" stroke-width="16" opacity="0.92"/>
+    <circle r="66" stroke-width="5" opacity="0.5"/>
+  </g>
+  <text x="1920" y="1270" text-anchor="middle" fill="#A8ADB3" opacity="0.85"
+        font-family="Inter, Cantarell, sans-serif" font-size="56" font-weight="300"
+        letter-spacing="28">VOID OS</text>
+</svg>

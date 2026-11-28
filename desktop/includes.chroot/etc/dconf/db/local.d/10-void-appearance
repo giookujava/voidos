@@ -1,0 +1,54 @@
+# VOID OS look and feel (Obsidian & Silver). Loaded after 00-void-privacy.
+# Appearance never overrides a privacy setting.
+
+[org/gnome/desktop/interface]
+color-scheme='prefer-dark'
+# libadwaita/GNOME Shell accent: "slate" is the neutral grey-silver accent.
+accent-color='slate'
+font-name='Inter 11'
+document-font-name='Inter 11'
+monospace-font-name='DejaVu Sans Mono 11'
+font-antialiasing='grayscale'
+font-hinting='slight'
+enable-animations=true
+show-battery-percentage=true
+
+[org/gnome/desktop/wm/preferences]
+titlebar-font='Inter Semi-Bold 11'
+button-layout='close,minimize,maximize:'
+
+[org/gnome/desktop/background]
+picture-uri='file:///usr/share/backgrounds/void-os/void-os-dark.svg'
+picture-uri-dark='file:///usr/share/backgrounds/void-os/void-os-dark.svg'
+picture-options='zoom'
+primary-color='#101010'
+
+[org/gnome/desktop/screensaver]
+picture-uri='file:///usr/share/backgrounds/void-os/void-os-dark.svg'
+primary-color='#101010'
+
+[org/gnome/shell]
+enabled-extensions=['dash-to-dock@micxgx.gmail.com', 'void-privacy-indicator@voidos.org']
+disable-user-extensions=false
+
+# macOS-style translucent dock at the bottom.
+[org/gnome/shell/extensions/dash-to-dock]
+dock-position='BOTTOM'
+dock-fixed=true
+extend-height=false
+dash-max-icon-size=44
+icon-size-fixed=true
+transparency-mode='FIXED'
+background-opacity=0.55
+custom-background-color=true
+background-color='#181818'
+custom-theme-shrink=true
+apply-custom-theme=false
+running-indicator-style='DOTS'
+show-trash=false
+show-mounts=false
+show-show-apps-button=true
+show-apps-at-top=false
+click-action='minimize-or-previews'
+scroll-action='do-nothing'
+animation-time=0.2

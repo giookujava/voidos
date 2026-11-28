@@ -41,10 +41,5 @@ clock-show-weekday=true
 [org/gnome/desktop/input-sources]
 sources=[('xkb', 'us'), ('xkb', 'ge')]
 
-[org/gnome/desktop/background]
-picture-options='none'
-primary-color='#101010'
-color-shading-type='solid'
-
 [org/gnome/shell]
 favorite-apps=['tor-browser.desktop', 'org.gnome.Nautilus.desktop', 'org.keepassxc.KeePassXC.desktop', 'org.gnome.Console.desktop', 'org.gnome.TextEditor.desktop', 'org.gnome.Settings.desktop']

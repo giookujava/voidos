@@ -16,7 +16,9 @@ dconf-cli
 pipewire-audio
 wireplumber
 
-# Look and feel (VOID OS branding is layered on top in Phase 3)
+# Look and feel (Obsidian & Silver, desktop/…/10-void-appearance)
 adwaita-icon-theme
 fonts-cantarell
 fonts-dejavu-core
+fonts-inter
+gnome-shell-extension-dashtodock

@@ -1,0 +1,17 @@
+/* VOID OS privacy indicator — status colours only for real results. */
+.void-indicator-box { spacing: 6px; }
+.void-indicator-label { font-size: 0.9em; color: #F5F5F5; }
+
+.void-dot { width: 8px; height: 8px; border-radius: 4px; }
+.void-protected     { background-color: #34C759; }
+.void-warning       { background-color: #FFB340; }
+.void-failed        { background-color: #FF453A; }
+.void-unverified,
+.void-not_available,
+.void-info          { background-color: #90949A; }
+
+.void-text-protected { color: #34C759; }
+.void-text-warning   { color: #FFB340; }
+.void-text-failed    { color: #FF453A; }
+.void-text-unverified,
+.void-text-not_available { color: #90949A; }
