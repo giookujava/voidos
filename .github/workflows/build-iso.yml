@@ -187,6 +187,7 @@ jobs:
     permissions:
       contents: write
     steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
       - name: Download design screenshots
         continue-on-error: true
         uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
@@ -204,7 +205,12 @@ jobs:
           git remote add origin "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git"
           if git fetch -q --depth 1 origin ci-screenshots; then git checkout -q -b ci-screenshots FETCH_HEAD; else git checkout -q --orphan ci-screenshots; fi
           rm -rf "${dir}" && mkdir -p "${dir}"
-          cp ../shots/*.png ../shots/*.txt "${dir}/" 2>/dev/null || true
+          # Privacy gate: only screenshots whose OCR text shows no IPs, MACs, e-mail
+          # addresses, test passwords or secret keywords are published.
+          python3 -I ../tests/vm/screenshot-privacy-gate.py ../shots "${dir}" voidgui2468test notthepassword1 | tee ../gate.txt
+          withheld=$(grep -c "^WITHHELD" ../gate.txt || true)
+          [ "${withheld}" -eq 0 ] || echo "::warning title=Screenshots withheld by the privacy gate::$(grep '^WITHHELD' ../gate.txt | tr '\n' ';')"
+          cp ../gate.txt "${dir}/PRIVACY-GATE.txt"
           printf 'run %s\ncommit %s\nref %s\n' "${GITHUB_RUN_ID}" "${GITHUB_SHA}" "${GITHUB_REF_NAME}" > "${dir}/RUN.txt"
           git add -A
           git -c user.name="github-actions[bot]" -c user.email="41898282+github-actions[bot]@users.noreply.github.com" \

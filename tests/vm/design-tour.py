@@ -48,7 +48,13 @@ def boot_menu(iso: str, outdir: str) -> None:
     try:
         q = gui.QMP(qmp_path)
         time.sleep(12)
-        q.cmd("screendump", filename=os.path.join(outdir, "00-boot-menu.png"), format="png")
+        path = os.path.join(outdir, "00-boot-menu.png")
+        q.cmd("screendump", filename=path, format="png")
+        time.sleep(0.5)
+        text = subprocess.run(["tesseract", path, "stdout", "--psm", "11"],
+                              capture_output=True, text=True).stdout
+        with open(path[:-4] + ".txt", "w", encoding="utf-8") as fh:
+            fh.write(text)  # needed by the privacy gate before publishing
         q.cmd("quit")
     finally:
         try:
