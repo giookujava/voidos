@@ -9,11 +9,15 @@ set -e
 : "${VOID_DEBIAN_SUITE:=trixie}"
 : "${VOID_MIRROR:=https://deb.debian.org/debian/}"
 : "${VOID_MIRROR_SECURITY:=https://deb.debian.org/debian-security/}"
-# The running system can only reach the network through Tor (see
-# network/includes.chroot/etc/nftables.conf), so APT inside VOID OS uses
-# apt-transport-tor.
-: "${VOID_MIRROR_BINARY:=tor+https://deb.debian.org/debian/}"
-: "${VOID_MIRROR_BINARY_SECURITY:=tor+https://deb.debian.org/debian-security/}"
+# Mirrors written into the image. They must be usable at build time, because
+# live-build runs `apt-get update` with them at the end of the chroot stage
+# (there is no Tor during the build, so tor+https:// sources fail there).
+# In the running system APT still only reaches them through Tor: the SOCKS
+# proxy setting network/includes.chroot/usr/share/void/apt/90void-tor-proxy.conf
+# is activated at boot (tmpfiles.d), and the firewall blocks every non-Tor
+# path anyway (fail closed).
+: "${VOID_MIRROR_BINARY:=https://deb.debian.org/debian/}"
+: "${VOID_MIRROR_BINARY_SECURITY:=https://deb.debian.org/debian-security/}"
 : "${VOID_BOOTAPPEND:?VOID_BOOTAPPEND must be set by build/build.sh}"
 : "${VOID_VERSION:?VOID_VERSION must be set by build/build.sh}"
 

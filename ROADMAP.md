@@ -14,8 +14,10 @@ Critical issue from the previous one is open.
 - [x] Base hardening (sysctl, kernel cmdline, module blacklist, no swap, volatile logs, no sudo)
 - [x] `void-status` real-check engine + unit tests
 - [x] Build pipeline (container, CI), SBOM, release signing script
-- [ ] **First ISO build** (blocked on a Linux build environment — see BUILD.md)
-- [ ] QEMU boot tests (offline + online) passing
+- [x] **First ISO build** (GitHub Actions, 2026-11-28)
+- [x] QEMU boot tests (offline + online) passing (direct-kernel boot, multi-user.target)
+- [ ] Firmware boot tests BIOS / UEFI / UEFI Secure Boot (branch `phase1/firmware-boot-tests`, awaiting merge)
+- [ ] Graphical session (GNOME) and Tor Browser checked in a VM
 - [ ] In-system leak tests passing
 - [ ] Fix whatever the first boot reveals (minimal GNOME package set is the main risk)
 

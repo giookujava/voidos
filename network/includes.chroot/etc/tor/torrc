@@ -7,7 +7,7 @@
 ## Do not weaken Tor's security mechanisms here without an independent
 ## technical review (see SECURITY.md).
 
-## General-purpose SOCKS port (APT via apt-transport-tor, torsocks).
+## General-purpose SOCKS port (APT via its socks5h proxy setting, torsocks).
 ## Streams to different destinations use different circuits.
 SocksPort 127.0.0.1:9050 IsolateDestAddr IsolateDestPort
 

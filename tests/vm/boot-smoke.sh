@@ -25,9 +25,24 @@ qpid=""
 cleanup() { [ -n "${qpid}" ] && kill "${qpid}" 2>/dev/null; rm -rf "${work}"; }
 trap cleanup EXIT INT TERM
 
-xorriso -osirrox on -indev "${ISO}" -extract /live/vmlinuz "${work}/vmlinuz" \
-	-extract /live/initrd.img "${work}/initrd.img" >/dev/null 2>&1 ||
-	{ echo "boot-smoke: cannot extract kernel/initrd from ${ISO}" >&2; exit 2; }
+die() { # message, exit status — also a GitHub annotation in CI
+	echo "boot-smoke: $1" >&2
+	[ "${GITHUB_ACTIONS:-}" = "true" ] && echo "::error title=boot-smoke ${MODE}::$1"
+	exit "$2"
+}
+
+# live-build may name the kernel/initrd with the kernel version
+# (live/vmlinuz-6.12…-amd64); find the real paths inside the ISO.
+listing=$(xorriso -indev "${ISO}" -find /live -type f 2>/dev/null | tr -d "'") ||
+	die "cannot read ${ISO} with xorriso" 2
+kpath=$(printf '%s\n' "${listing}" | grep -E '^/live/vmlinuz' | head -n 1)
+ipath=$(printf '%s\n' "${listing}" | grep -E '^/live/initrd' | head -n 1)
+[ -n "${kpath}" ] && [ -n "${ipath}" ] ||
+	die "no kernel/initrd under /live in the ISO; found: $(printf '%s' "${listing}" | tr '\n' ' ')" 2
+echo "boot-smoke: kernel ${kpath}, initrd ${ipath}"
+xorriso -osirrox on -indev "${ISO}" -extract "${kpath}" "${work}/vmlinuz" \
+	-extract "${ipath}" "${work}/initrd.img" >/dev/null 2>&1 ||
+	die "cannot extract ${kpath} / ${ipath} from ${ISO}" 2
 
 append=$(sed -e 's/#.*//' -e '/^[[:space:]]*$/d' "${REPO}/kernel/cmdline.conf" | tr -s '[:space:]' ' ')
 append="${append} console=ttyS0,115200 systemd.journald.forward_to_console=1 systemd.unit=multi-user.target"
@@ -79,9 +94,16 @@ expect_not() {
 if [ -z "${summary}" ]; then
 	echo "FAILED no void-status report on the serial console"
 	tail -n 40 "${log}" 2>/dev/null || true
+	if [ "${GITHUB_ACTIONS:-}" = "true" ]; then
+		tail -n 25 "${log}" 2>/dev/null | sed -e 's/\r//g' -e 's/\x1b\[[0-9;]*[A-Za-z]//g' | cut -c1-160 \
+			| sed 's/%/%25/g' | awk 'BEGIN{ORS="%0A"} {print}' > "${work}/tail.txt"
+		echo "::error title=boot-smoke ${MODE}: no void-status report (serial tail)::$(cat "${work}/tail.txt")"
+	fi
 	exit 1
 fi
 echo "boot-smoke: ${summary}"
+# Publish the measured states (visible without log access).
+[ "${GITHUB_ACTIONS:-}" = "true" ] && echo "::notice title=boot-smoke ${MODE} (void-status inside the VM)::${summary}"
 
 expect firewall protected
 expect ipv6 protected
@@ -96,5 +118,10 @@ else
 	expect dns protected
 fi
 
-[ "${fail}" -eq 0 ] && echo "boot-smoke: ${MODE} PASSED" || echo "boot-smoke: ${MODE} FAILED"
+if [ "${fail}" -eq 0 ]; then
+	echo "boot-smoke: ${MODE} PASSED"
+else
+	echo "boot-smoke: ${MODE} FAILED"
+	[ "${GITHUB_ACTIONS:-}" = "true" ] && echo "::error title=boot-smoke ${MODE} FAILED::${summary}"
+fi
 exit "${fail}"

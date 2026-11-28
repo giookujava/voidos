@@ -117,9 +117,10 @@ iso=$(ls "${WORK}"/*.iso | head -n 1)
 [ -f "${iso}" ] || die "no ISO produced"
 
 log "Post-build verification"
-# 1. No unsubstituted bootloader placeholders.
-if grep -rqE '@[A-Z_]+@' "${WORK}/binary/boot/grub/grub.cfg"; then
-	grep -nE '@[A-Z_]+@' "${WORK}/binary/boot/grub/grub.cfg" >&2
+# 1. No unsubstituted bootloader placeholders (comment lines are ignored).
+leftover=$(grep -nE '@[A-Z_]+@' "${WORK}/binary/boot/grub/grub.cfg" | grep -vE '^[0-9]+:[[:space:]]*#' || true)
+if [ -n "${leftover}" ]; then
+	printf '%s\n' "${leftover}" >&2
 	die "unsubstituted placeholders in grub.cfg"
 fi
 # 2. Things that must never be in the image.

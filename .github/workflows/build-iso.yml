@@ -117,10 +117,21 @@ jobs:
           echo "::notice title=ISO SHA-256 (verified after artifact transfer)::$(sha256sum ./*.iso)"
       - name: Install QEMU
         run: |
-          sudo apt-get update && sudo apt-get install -y --no-install-recommends qemu-system-x86 xorriso
+          sudo apt-get update && sudo apt-get install -y --no-install-recommends qemu-system-x86 xorriso ovmf
           # Use KVM when the runner exposes it
           if [ -e /dev/kvm ]; then sudo chmod 666 /dev/kvm; fi
       - name: Network failure test (offline boot must not claim protection)
         run: sh tests/vm/boot-smoke.sh "$(ls releases/*/*.iso | head -n 1)" offline
       - name: Online boot test (Tor bootstrap)
         run: sh tests/vm/boot-smoke.sh "$(ls releases/*/*.iso | head -n 1)" online
+      # Real firmware + boot loader chain, checked from outside via pcap.
+      # A missing firmware file makes the step fail (exit 77), never pass.
+      - name: Firmware boot test — BIOS (SeaBIOS -> GRUB)
+        if: always()
+        run: sh tests/vm/firmware-boot.sh "$(ls releases/*/*.iso | head -n 1)" bios
+      - name: Firmware boot test — UEFI (OVMF -> GRUB)
+        if: always()
+        run: sh tests/vm/firmware-boot.sh "$(ls releases/*/*.iso | head -n 1)" uefi
+      - name: Firmware boot test — UEFI Secure Boot (OVMF + MS keys -> shim -> GRUB)
+        if: always()
+        run: sh tests/vm/firmware-boot.sh "$(ls releases/*/*.iso | head -n 1)" uefi-sb

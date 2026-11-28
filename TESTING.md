@@ -55,4 +55,15 @@ For each machine: record model, firmware mode, Secure Boot on/off, result.
 | --- | --- | --- | --- | --- |
 | 2026-11-28 | source tree (no ISO yet) | static checks (Git Bash on Windows) | 5 passed, 0 failed, **5 skipped** | Passed: shell syntax (18 files), secret scan, LF endings, hook conventions, amnesic default entry. Skipped (tools missing): ShellCheck, Python compile, `nft -c`, `tor --verify-config`, `dconf compile` |
 | 2026-11-28 | source tree | secret-scan negative test (planted dummy key header) | passed (detected, exit 1) | First run found 2 bugs in the check script itself (options after `--` gave a false PASS; Windows `python3` stub detected as Python) — fixed |
-| 2026-11-28 | — | unit tests, VM boot tests, leak tests | **Not run** | Dev machine has no Python, Linux or QEMU (see BUILD.md) |
+| 2026-11-28 | — | unit tests, VM boot tests, leak tests (dev machine) | **Not run** | Dev machine has no Python, Linux or QEMU (see BUILD.md) |
+| 2026-11-28 | CI run 46141970054, `9ab17cc` | unit tests | passed | GitHub Actions |
+| 2026-11-28 | same | static checks (container, all tools present) | 10 passed, 0 failed, 0 skipped | ShellCheck, compile, `nft -c`, `tor --verify-config`, `dconf compile`, secrets, LF, hooks, amnesic default |
+| 2026-11-28 | `void-os-0.1.0-experimental+12-amd64.iso` | `sha256sum -c` after build and after artifact transfer | passed | `87a3cebb9788579370dc325e1f6249b8b6156509e634280fbfad848de0d5a897` |
+| 2026-11-28 | same | boot-smoke **offline** (Network Failure Test) | **passed** | `overall=warning tor=warning` (not protected, as required); firewall, ipv6, swap, live, encryption = protected |
+| 2026-11-28 | same | boot-smoke **online** (Tor bootstrap) | **passed** | `overall=protected`; firewall, tor, dns, ipv6, swap, encryption, live, kernel, mac = protected; apparmor = warning (KI-2); integrity = unverified (KI-6) |
+
+Limits of these VM results: boot-smoke passes the kernel directly to QEMU and
+boots `multi-user.target` — it does **not** exercise BIOS/UEFI boot loaders,
+Secure Boot, the GNOME desktop or Tor Browser. The firmware tests
+(`tests/vm/firmware-boot.sh`, branch `phase1/firmware-boot-tests`) and the
+in-system leak tests have not run against an ISO yet.
