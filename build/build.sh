@@ -138,6 +138,16 @@ for unit in nftables.service tor.service void-resolv.service void-session-token.
 	chroot "${WORK}/chroot" systemctl is-enabled "${unit}" >/dev/null 2>&1 ||
 		die "unit not enabled in image: ${unit}"
 done
+# 3b. setuid/setgid inventory (published with every build; review changes).
+suid=$(cd "${WORK}/chroot" && find . -xdev -type f \( -perm -4000 -o -perm -2000 \) -printf '%m %u %p\n' 2>/dev/null | sed 's#\./#/#' | sort)
+printf '%s\n' "${suid}" > "${WORK}/setuid-inventory.txt"
+echo "setuid/setgid programs in the image:"; printf '%s\n' "${suid}"
+if [ "${GITHUB_ACTIONS:-}" = "true" ]; then
+	echo "::notice title=setuid/setgid inventory ($(printf '%s\n' "${suid}" | grep -c .) files)::$(printf '%s\n' "${suid}" | tr '\n' ';')"
+fi
+if printf '%s\n' "${suid}" | grep -qE ' /usr/bin/(sudo|doas|pkexec)$'; then
+	die "sudo/doas/pkexec must not be setuid in the image"
+fi
 # 4. Tor Browser must be able to load all its libraries (catches missing
 #    runtime dependencies, which --apt-recommends false makes likely).
 if [ -d "${WORK}/chroot/opt/tor-browser/Browser" ]; then

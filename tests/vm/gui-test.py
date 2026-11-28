@@ -69,6 +69,20 @@ class QMP:
             raise RuntimeError(f"QMP {name}: {reply['error']}")
         return reply.get("return")
 
+    def click(self, x: int, y: int, width: int, height: int):
+        """Left click at screen pixel (x, y) through the virtio tablet."""
+        ax = max(0, min(32767, int(x * 32767 / max(1, width - 1))))
+        ay = max(0, min(32767, int(y * 32767 / max(1, height - 1))))
+        self.cmd("input-send-event", events=[
+            {"type": "abs", "data": {"axis": "x", "value": ax}},
+            {"type": "abs", "data": {"axis": "y", "value": ay}}])
+        time.sleep(0.2)
+        for down in (True, False):
+            self.cmd("input-send-event", events=[
+                {"type": "btn", "data": {"down": down, "button": "left"}}])
+            time.sleep(0.1)
+        time.sleep(0.4)
+
     def keys(self, *qcodes, hold_ms: int = 80):
         self.cmd("send-key", keys=[{"type": "qcode", "data": k} for k in qcodes], **{"hold-time": hold_ms})
         time.sleep(0.12)
@@ -117,7 +131,7 @@ class GuiTest:
              "-display", "none", *self.display_args,
              "-cdrom", self.iso, "-kernel", f"{self.work}/vmlinuz",
              "-initrd", f"{self.work}/initrd.img", "-append", " ".join(cmdline),
-             "-nic", "user,model=virtio-net-pci",
+             "-nic", "user,model=virtio-net-pci", "-device", "virtio-tablet-pci",
              "-serial", f"file:{self.serial}",
              "-qmp", f"unix:{self.work}/qmp.sock,server=on,wait=off"])
         self.qmp = QMP(f"{self.work}/qmp.sock")
@@ -173,6 +187,38 @@ class GuiTest:
             time.sleep(8)
         return ""
 
+    def word_boxes(self, label: str):
+        """Screenshot + tesseract TSV -> [(text, left, top, width, height)], (W, H)."""
+        self.shot_n += 1
+        path = os.path.join(self.outdir, f"{self.shot_n:02d}-{label}.png")
+        self.qmp.cmd("screendump", filename=path, format="png")
+        time.sleep(0.5)
+        with open(path, "rb") as fh:
+            head = fh.read(24)
+        size = (int.from_bytes(head[16:20], "big"), int.from_bytes(head[20:24], "big"))
+        tsv = subprocess.run(["tesseract", path, "stdout", "--psm", "11", "tsv"],
+                             capture_output=True, text=True).stdout
+        boxes = []
+        for row in tsv.splitlines()[1:]:
+            cols = row.split("\t")
+            if len(cols) == 12 and cols[11].strip():
+                boxes.append((cols[11].strip(), int(cols[6]), int(cols[7]), int(cols[8]), int(cols[9])))
+        return boxes, size
+
+    def fill_field(self, label_regex: str, text: str, label: str) -> bool:
+        """Click to the right of the OCR'd field label and type text."""
+        boxes, (w, h) = self.word_boxes(label)
+        for word, left, top, bw, bh in boxes:
+            if re.search(label_regex, word):  # case-sensitive: field labels are capitalised
+                self.qmp.click(left + bw + 180, top + bh // 2, w, h)
+                self.qmp.keys("ctrl", "a")
+                self.qmp.type(text)
+                return True
+        # Fall back to the keyboard if the label was not recognised.
+        self.qmp.type(text)
+        self.qmp.keys("tab")
+        return False
+
     def record(self, ok: bool, name: str, evidence: str):
         self.results.append((ok, name, evidence))
         print(f"{'PASS  ' if ok else 'FAILED'}  {name} — {evidence}", flush=True)
@@ -192,9 +238,10 @@ class GuiTest:
             self.record(bool(text), "SR-01 session-password dialog shown at login",
                         "OCR found the dialog text" if text else "dialog text not seen on screen")
             if text:
-                self.qmp.type(PASSWORD)
-                self.qmp.keys("tab")
-                self.qmp.type(PASSWORD)
+                # Click into each field (keyboard focus is not guaranteed for
+                # an autostarted dialog), located by OCR word boxes.
+                self.fill_field(r"^Password$", PASSWORD, "password-dialog")
+                self.fill_field(r"^Confirm$", PASSWORD, "password-dialog")
                 self.qmp.keys("ret")
                 time.sleep(5)
                 self.screen("after-password")

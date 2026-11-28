@@ -80,6 +80,17 @@ class PcapLeakCheckTests(unittest.TestCase):
         results = self.run_check([])
         self.assertTrue(any(r.startswith("FAILED") and "DHCP" in r for r in results), results)
 
+    def test_firmware_ipv6_before_os_is_reported_not_failed(self):
+        frames = [eth(HW, 0x86DD, b"\x60" + b"\x00" * 39)] + self.good_frames()
+        results = self.run_check(frames)
+        self.assertFalse(any(r.startswith("FAILED") for r in results), results)
+        self.assertTrue(any(r.startswith("NOTE") and "firmware" in r for r in results), results)
+
+    def test_ipv6_after_os_started_fails_even_with_hardware_mac(self):
+        frames = self.good_frames() + [eth(HW, 0x86DD, b"\x60" + b"\x00" * 39)]
+        results = self.run_check(frames)
+        self.assertTrue(any(r.startswith("FAILED") and "IPv6" in r for r in results), results)
+
     def test_offline_mode(self):
         results = self.run_check([], offline=True)
         self.assertTrue(all(r.startswith("PASS") for r in results), results)

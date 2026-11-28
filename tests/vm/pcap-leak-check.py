@@ -96,11 +96,23 @@ def classify(frame: bytes) -> Tuple[str, str, str]:
 def check(path: str, configured_mac: str, expect_offline: bool = False):
     configured_mac = configured_mac.lower()
     kinds = Counter()
+    firmware = Counter()
     problems, tcp_dests, guest_macs = [], Counter(), set()
+    os_seen = False
     for frame in frames(path):
         src, kind, detail = classify(frame)
         if not src or src == SLIRP_GATEWAY_MAC:
             continue  # host -> guest traffic
+        if src != configured_mac:
+            os_seen = True  # VOID OS uses a random MAC; firmware uses the hardware one
+        if not os_seen:
+            # Before the first random-MAC frame and with the hardware MAC: sent by
+            # the firmware (e.g. UEFI network stack / PXE), not by VOID OS. The
+            # kernel runs with ipv6.disable=1 and cannot emit IPv6 at all.
+            # Reported separately; if the OS itself never randomises its MAC,
+            # the DHCP and MAC checks below fail, so this cannot hide an OS leak.
+            firmware[kind] += 1
+            continue
         kinds[kind] += 1
         if kind in ("dhcp", "udp", "tcp", "tcp-syn", "icmp"):
             guest_macs.add(src)
@@ -118,8 +130,12 @@ def check(path: str, configured_mac: str, expect_offline: bool = False):
         results.append(("PASS  " if ok else "FAILED") + "  " + text)
 
     unique = sorted(set(problems))
-    add(not unique, "no IPv6 / non-DHCP UDP (DNS, NTP, mDNS ...) / ICMP egress"
+    add(not unique, "VOID OS: no IPv6 / non-DHCP UDP (DNS, NTP, mDNS ...) / ICMP egress"
         + ("" if not unique else ": " + "; ".join(unique[:10])))
+    if firmware:
+        results.append("NOTE    pre-OS firmware traffic with the hardware MAC (not VOID OS): "
+                       + ", ".join(f"{k} {n}" for k, n in sorted(firmware.items()))
+                       + " — disable network boot (PXE) in the firmware settings")
     if expect_offline:
         add(kinds["tcp-syn"] == 0, "offline: no outgoing TCP connections")
     else:
@@ -141,7 +157,7 @@ def main(argv):
         print("TCP destinations (expected: Tor relays / bridges):")
         for dest, n in tcp_dests.most_common(20):
             print(f"  {dest}  ({n} SYN)")
-    return 0 if all(r.startswith("PASS") for r in results) else 1
+    return 0 if not any(r.startswith("FAILED") for r in results) else 1
 
 
 if __name__ == "__main__":

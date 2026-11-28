@@ -143,6 +143,9 @@ if [ "${fail}" -eq 0 ]; then
 	echo "boot-smoke: ${MODE} PASSED"
 else
 	echo "boot-smoke: ${MODE} FAILED"
-	[ "${GITHUB_ACTIONS:-}" = "true" ] && echo "::error title=boot-smoke ${MODE} FAILED::${summary}"
+	if [ "${GITHUB_ACTIONS:-}" = "true" ]; then
+		details=$(grep -ao 'void-status-detail: [^[:cntrl:]]*' "${log}" | sort -u | tail -n 12 | cut -c1-220 | sed 's/%/%25/g' | awk 'BEGIN{ORS="%0A"} {print}')
+		echo "::error title=boot-smoke ${MODE} FAILED::${summary}%0A${details}"
+	fi
 fi
 exit "${fail}"

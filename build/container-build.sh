@@ -21,6 +21,6 @@ fi
 
 "${engine}" run --rm --privileged \
 	-v "${REPO}:/src" -w /src \
-	-e VOID_VERSION -e VOID_CHANNEL -e VOID_SKIP_TOR_BROWSER -e VOID_MIRROR \
+	-e VOID_VERSION -e VOID_CHANNEL -e VOID_SKIP_TOR_BROWSER -e VOID_MIRROR -e GITHUB_ACTIONS \
 	-e VOID_OUTPUT_UID="$(id -u)" -e VOID_OUTPUT_GID="$(id -g)" \
 	"${IMAGE}" sh build/build.sh

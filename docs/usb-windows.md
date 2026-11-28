@@ -56,6 +56,10 @@ it** — Windows cannot read the Linux filesystem; that is expected.
 3. Choose the USB stick (the *UEFI:* entry if there are two).
 4. In the VOID OS menu choose **"Live (amnesic)"**.
 
+**Privacy tip:** in the firmware (BIOS/UEFI) settings, disable **network boot / PXE**
+(sometimes "IPv4/IPv6 PXE Support" or "Network Stack"). Otherwise the firmware itself
+can send network packets with your computer's real MAC address before VOID OS starts.
+
 Secure Boot can stay **on**: VOID OS uses Debian's signed boot chain (see
 `secure-boot.md`). If the firmware refuses to boot the stick, see that file.
 

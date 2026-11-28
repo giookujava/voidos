@@ -29,3 +29,10 @@ grep -q '^HOME_MODE' /etc/login.defs || printf 'HOME_MODE\t0700\n' >> /etc/login
 # SR-01: replace the public default password "live" with a one-time token
 chmod 0755 /usr/lib/void/void-session-token
 systemctl enable void-session-token.service
+
+# pkexec can be pulled in by dependencies. VOID OS has no administrator, so it
+# has no legitimate use; remove its setuid bit permanently (survives package
+# upgrades) so it can never be used for privilege escalation.
+if [ -e /usr/bin/pkexec ] && ! dpkg-statoverride --list /usr/bin/pkexec >/dev/null 2>&1; then
+	dpkg-statoverride --update --add root root 0755 /usr/bin/pkexec
+fi
