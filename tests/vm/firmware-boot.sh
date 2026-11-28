@@ -77,11 +77,26 @@ echo "firmware-boot: ${MODE}: booting, capturing network for ~$((WAIT + 65)) s"
 wait "${qpid}" || true
 qpid=""
 
+annotate() { # level title text — GitHub annotation (readable without log access)
+	[ "${GITHUB_ACTIONS:-}" = "true" ] || return 0
+	printf '%s' "$3" | cut -c1-200 | sed 's/%/%25/g' | awk 'BEGIN{ORS="%0A"} {print}' > "${work}/ann.txt"
+	echo "::$1 title=$2::$(cat "${work}/ann.txt")"
+}
+
 if [ ! -s "${work}/net.pcap" ]; then
 	echo "FAILED  ${MODE}: no network capture (VM did not start?)"
+	annotate error "firmware-boot ${MODE} FAILED" "no network capture (VM did not start?)"
 	exit 1
 fi
 echo "firmware-boot: ${MODE}: external network checks"
-python3 -I "${REPO}/tests/vm/pcap-leak-check.py" "${work}/net.pcap" "${HWMAC}" &&
-	echo "firmware-boot: ${MODE} PASSED" ||
-	{ echo "firmware-boot: ${MODE} FAILED"; exit 1; }
+rc=0
+out=$(python3 -I "${REPO}/tests/vm/pcap-leak-check.py" "${work}/net.pcap" "${HWMAC}") || rc=$?
+printf '%s\n' "${out}"
+if [ "${rc}" -eq 0 ]; then
+	echo "firmware-boot: ${MODE} PASSED"
+	annotate notice "firmware-boot ${MODE} PASSED" "$(printf '%s\n' "${out}" | head -n 12)"
+else
+	echo "firmware-boot: ${MODE} FAILED"
+	annotate error "firmware-boot ${MODE} FAILED" "$(printf '%s\n' "${out}" | head -n 12)"
+	exit 1
+fi
