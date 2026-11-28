@@ -11,6 +11,7 @@ RUN apt-get update \
  && apt-get install -y --no-install-recommends \
       live-build debootstrap ca-certificates curl gnupg dirmngr xz-utils \
       python3 shellcheck nftables tor dconf-cli git \
+      librsvg2-bin fonts-inter fonts-dejavu-core \
  && rm -rf /var/lib/apt/lists/*
 
 WORKDIR /src

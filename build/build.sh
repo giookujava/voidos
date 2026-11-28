@@ -77,6 +77,26 @@ for module in ${MODULES}; do
 done
 find "${WORK}/config/hooks" -type f -name '*.hook.*' -exec chmod 0755 {} +
 
+# Design assets: render SVG sources to PNG at build time so the wallpaper,
+# icons and avatar do not depend on an SVG loader at runtime.
+log "Rendering design assets (SVG -> PNG)"
+command -v rsvg-convert >/dev/null || die "rsvg-convert missing (librsvg2-bin; see build/Containerfile)"
+inc="${WORK}/config/includes.chroot"
+rsvg-convert -w 3840 -h 2160 -o "${inc}/usr/share/backgrounds/void-os/void-os-dark.png" \
+	"${inc}/usr/share/backgrounds/void-os/void-os-dark.svg"
+for size in 48 64 128 256; do
+	mkdir -p "${inc}/usr/share/icons/hicolor/${size}x${size}/apps"
+	for svg in "${inc}"/usr/share/icons/hicolor/scalable/apps/*.svg; do
+		rsvg-convert -w "${size}" -h "${size}" -o \
+			"${inc}/usr/share/icons/hicolor/${size}x${size}/apps/$(basename "${svg%.svg}").png" "${svg}"
+	done
+done
+# User avatar (replaces Debian's default face on the lock screen).
+mkdir -p "${inc}/var/lib/AccountsService/icons" "${inc}/var/lib/AccountsService/users"
+rsvg-convert -w 256 -h 256 -o "${inc}/var/lib/AccountsService/icons/void" "${REPO}/branding/logo/void-os-avatar.svg"
+printf '[User]\nIcon=/var/lib/AccountsService/icons/void\nSystemAccount=false\n' \
+	> "${inc}/var/lib/AccountsService/users/void"
+
 # Documentation inside the image.
 mkdir -p "${WORK}/config/includes.chroot/usr/share/doc/void-os"
 for doc in README.md ARCHITECTURE.md SECURITY.md THREAT-MODEL.md CHANGELOG.md LICENSE; do

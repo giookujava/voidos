@@ -99,6 +99,15 @@ export default class VoidPrivacyIndicatorExtension extends Extension {
     enable() {
         this._indicator = new VoidIndicator();
         Main.panel.addToStatusArea(this.uuid, this._indicator, 0, 'right');
+        // One diagnostic journal line about the design integration (used by
+        // tests/vm/design-tour.py): the real state of the dock extension.
+        this._diag = GLib.timeout_add_seconds(GLib.PRIORITY_DEFAULT, 20, () => {
+            const dock = Main.extensionManager.lookup('dash-to-dock@micxgx.gmail.com');
+            console.log(`void-design: dash-to-dock state=${dock ? dock.state : 'missing'}` +
+                `${dock?.error ? ` error=${dock.error}` : ''}`);
+            this._diag = null;
+            return GLib.SOURCE_REMOVE;
+        });
         this._timer = GLib.timeout_add_seconds(GLib.PRIORITY_DEFAULT, REFRESH_SECONDS, () => {
             this._indicator?.refresh();
             return GLib.SOURCE_CONTINUE;
@@ -106,6 +115,10 @@ export default class VoidPrivacyIndicatorExtension extends Extension {
     }
 
     disable() {
+        if (this._diag) {
+            GLib.source_remove(this._diag);
+            this._diag = null;
+        }
         if (this._timer) {
             GLib.source_remove(this._timer);
             this._timer = null;

@@ -1,32 +1,42 @@
 #!/usr/bin/python3 -I
-"""Capture real screenshots of the VOID OS design from a QEMU VM.
+"""VOID OS design test: real screenshots from QEMU, with real checks.
 
-Not a pass/fail test: it records what the real system looks like so the
-design can be reviewed. Screenshots (PNG) and their OCR text go to <outdir>.
+A PNG file existing proves nothing. Every step below is checked:
 
-  00-boot-menu          GRUB boot menu (real BIOS boot from the ISO)
-  01-session-password   first-login dialog (SR-01) over the desktop
-  02-desktop            wallpaper, logo, top bar, privacy indicator, dock
-  03-overview           Activities overview
-  04-app-grid           application launcher with the app icons
-  05-settings-about     System Settings > About (VOID OS name + logo)
-  06-settings-privacy   System Settings > Privacy & Security
-  07-lock-screen        lock screen
-  08-unlock-prompt      unlock prompt
-  09-tor-browser        Tor Browser window
+  * no screenshot may be blank/uniform;
+  * a screenshot taken after an action must differ from the one before it;
+  * the display capture must not be frozen (the top-bar clock changes);
+  * the desktop must show the wallpaper (silver contours + centred logo),
+    not a solid colour;
+  * Dash to Dock must be active (state reported by GNOME Shell's extension
+    manager through the VOID privacy indicator's diagnostic journal line);
+  * Settings > About must show "VOID OS"; the lock screen must ask for a
+    password.
+
+Screenshots (PNG + OCR text) go to <outdir>; results to <outdir>/results.txt
+and a GitHub annotation. Exit status 1 if any check fails.
+
+  00-boot-menu  01-session-password  02-desktop  02b-desktop-later
+  03-overview   04-app-grid          05-settings-about  06-settings-privacy
+  07-lock-screen  08-unlock-prompt   09-tor-browser
 
 Usage: design-tour.py <iso> <outdir> <repo>
+Requires: qemu, xorriso, tesseract, python3-pil.
 """
 
 from __future__ import annotations
 
+import hashlib
 import importlib.machinery
 import importlib.util
 import os
+import re
 import subprocess
 import sys
 import tempfile
 import time
+
+from PIL import Image, ImageStat
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 _loader = importlib.machinery.SourceFileLoader("gui_test", os.path.join(HERE, "gui-test.py"))
@@ -34,47 +44,93 @@ _spec = importlib.util.spec_from_loader(_loader.name, _loader)
 gui = importlib.util.module_from_spec(_spec)
 _loader.exec_module(gui)
 
-DISPLAY = ["-device", "VGA,xres=1600,yres=900", "-vga", "none"]
+DISPLAY = ["-device", "virtio-vga,xres=1600,yres=900", "-vga", "none"]
+TOPBAR = 34  # px
 
 
-def boot_menu(iso: str, outdir: str) -> None:
+# --------------------------------------------------------------------------- image checks
+
+def pixels_hash(path: str) -> str:
+    with Image.open(path) as im:
+        return hashlib.sha256(im.convert("RGB").tobytes()).hexdigest()
+
+
+def stddev(path: str, box=None) -> float:
+    with Image.open(path) as im:
+        g = im.convert("L")
+        if box:
+            g = g.crop(box)
+        return ImageStat.Stat(g).stddev[0]
+
+
+def is_blank(path: str) -> bool:
+    return stddev(path) < 2.0
+
+
+def bright_pixels(path: str, box, threshold: int = 120) -> int:
+    with Image.open(path) as im:
+        g = im.convert("L").crop(box)
+        return sum(1 for v in g.getdata() if v >= threshold)
+
+
+def region_differs(a: str, b: str, box) -> bool:
+    with Image.open(a) as ia, Image.open(b) as ib:
+        return ia.convert("RGB").crop(box).tobytes() != ib.convert("RGB").crop(box).tobytes()
+
+
+def boot_menu(iso: str, outdir: str) -> str:
     """Boot the ISO through SeaBIOS and capture the GRUB menu."""
     work = tempfile.mkdtemp()
     qmp_path = os.path.join(work, "qmp.sock")
     accel = ["-enable-kvm"] if os.access("/dev/kvm", os.W_OK) else []
     vm = subprocess.Popen(["qemu-system-x86_64", *accel, "-m", "2048", "-display", "none",
-                           *DISPLAY, "-cdrom", iso, "-boot", "d", "-nic", "none",
+                           "-vga", "std", "-cdrom", iso, "-boot", "d", "-nic", "none",
                            "-qmp", f"unix:{qmp_path},server=on,wait=off"])
+    path = os.path.join(outdir, "00-boot-menu.png")
     try:
         q = gui.QMP(qmp_path)
         time.sleep(12)
-        path = os.path.join(outdir, "00-boot-menu.png")
         q.cmd("screendump", filename=path, format="png")
         time.sleep(0.5)
-        text = subprocess.run(["tesseract", path, "stdout", "--psm", "11"],
-                              capture_output=True, text=True).stdout
-        with open(path[:-4] + ".txt", "w", encoding="utf-8") as fh:
-            fh.write(text)  # needed by the privacy gate before publishing
+        ocr(path)
         q.cmd("quit")
     finally:
         try:
             vm.wait(timeout=20)
         except Exception:
             vm.kill()
+    return path
 
+
+def ocr(path: str) -> str:
+    text = subprocess.run(["tesseract", path, "stdout", "--psm", "11"],
+                          capture_output=True, text=True).stdout
+    with open(path[:-4] + ".txt", "w", encoding="utf-8") as fh:
+        fh.write(text)
+    return text
+
+
+# --------------------------------------------------------------------------- tour
 
 class Tour(gui.GuiTest):
-    def shot(self, name: str) -> None:
+    title = "Design test (real screenshots, checked)"
+
+    def shot(self, name: str) -> str:
         path = os.path.join(self.outdir, f"{name}.png")
         self.qmp.cmd("screendump", filename=path, format="png")
         time.sleep(0.5)
-        text = subprocess.run(["tesseract", path, "stdout", "--psm", "11"],
-                              capture_output=True, text=True).stdout
-        with open(path[:-4] + ".txt", "w", encoding="utf-8") as fh:
-            fh.write(text)
+        ocr(path)
         print(f"captured {name}", flush=True)
+        return path
 
-    def search_and_open(self, query: str, wait: float) -> None:
+    def expect_change(self, prev: str, cur: str, what: str):
+        changed = pixels_hash(prev) != pixels_hash(cur)
+        blank = is_blank(cur)
+        self.record(changed and not blank, f"{what}: screen changed and is not blank",
+                    "ok" if changed and not blank else
+                    ("identical to the previous screenshot" if not changed else "blank screenshot"))
+
+    def search_and_open(self, query: str, wait: float):
         self.qmp.keys("meta_l")
         time.sleep(2)
         self.qmp.type(query)
@@ -83,54 +139,90 @@ class Tour(gui.GuiTest):
         time.sleep(wait)
 
     def run(self) -> int:
-        self.display_args = getattr(self, "display_args_override", DISPLAY)
+        self.display_args = DISPLAY
         self.boot()
         try:
-            if not self.wait_serial(r"GNOME Shell started", 900):
+            ok = self.wait_serial(r"GNOME Shell started", 900)
+            self.record(ok, "GNOME Shell starts", "journal" if ok else "not within 900 s")
+            if not ok:
                 self.shot("no-desktop")
-                return 1
+                return self.finish()
             time.sleep(25)
-            self.shot("01-session-password")
-            self.qmp.type(gui.PASSWORD)
-            self.qmp.keys("tab")
-            self.qmp.type(gui.PASSWORD)
-            self.qmp.keys("ret")
+            s1 = self.shot("01-session-password")
+            self.record(not is_blank(s1), "first screen is not blank", "ok" if not is_blank(s1) else "blank")
+            dialog = self.wait_screen(r"session password|choose a password", "dialog", 60)
+            if dialog:
+                info = self.submit_session_password()
+                self.record(True, "session-password dialog submitted", info)
+            else:
+                self.record(False, "session-password dialog visible", "not found by OCR")
             time.sleep(8)
-            self.shot("02-desktop")
+
+            s2 = self.shot("02-desktop")
+            w, h = Image.open(s2).size
+            body = (0, TOPBAR, w, h)
+            centre = (w // 2 - 260, h // 2 - 260, w // 2 + 260, h // 2 + 260)
+            logo_px = bright_pixels(s2, centre)
+            sd = stddev(s2, body)
+            self.record(logo_px > 400 and sd > 3.0, "wallpaper rendered (contours + centred logo)",
+                        f"bright pixels in centre={logo_px}, stddev={sd:.1f}")
+
+            dock = re.findall(r"void-design: dash-to-dock state=(\S+)(.*)", self.serial_text())
+            state = dock[-1][0] if dock else "no report"
+            self.record(state == "1", "Dash to Dock active",
+                        f"extension state={state}{dock[-1][1][:80] if dock else ''} (1 = active)")
+
+            time.sleep(70)
+            s2b = self.shot("02b-desktop-later")
+            moving = region_differs(s2, s2b, (0, 0, w, TOPBAR))
+            self.record(moving, "display capture is live (top-bar clock changed after 70 s)",
+                        "ok" if moving else "top bar identical: capture frozen or clock stopped")
 
             self.qmp.keys("meta_l")
             time.sleep(3)
-            self.shot("03-overview")
+            s3 = self.shot("03-overview")
+            self.expect_change(s2b, s3, "Activities overview opens")
             self.qmp.keys("meta_l")
             time.sleep(3)
-            self.shot("04-app-grid")
+            s4 = self.shot("04-app-grid")
+            self.expect_change(s3, s4, "application launcher (app grid) opens")
             self.qmp.keys("esc")
             time.sleep(1)
             self.qmp.keys("esc")
             time.sleep(2)
 
             self.search_and_open("about", 20)
-            self.shot("05-settings-about")
+            s5 = self.shot("05-settings-about")
+            self.expect_change(s4, s5, "Settings > About opens")
+            about = open(s5[:-4] + ".txt", encoding="utf-8").read()
+            self.record(bool(re.search(r"VOID", about)), "About shows VOID OS",
+                        "OCR found 'VOID'" if re.search(r"VOID", about) else "no 'VOID' in OCR text")
             self.qmp.keys("ctrl", "q")
             time.sleep(3)
             self.search_and_open("privacy", 15)
-            self.shot("06-settings-privacy")
+            s6 = self.shot("06-settings-privacy")
+            self.expect_change(s5, s6, "Settings > Privacy opens")
             self.qmp.keys("ctrl", "q")
             time.sleep(3)
 
             self.qmp.keys("meta_l", "l")
             time.sleep(6)
-            self.shot("07-lock-screen")
+            s7 = self.shot("07-lock-screen")
+            self.expect_change(s6, s7, "screen locks")
             self.qmp.keys("spc")
             time.sleep(4)
-            self.shot("08-unlock-prompt")
+            s8 = self.shot("08-unlock-prompt")
+            prompt = open(s8[:-4] + ".txt", encoding="utf-8").read()
+            self.record(bool(re.search(r"Password", prompt)), "unlock prompt asks for a password",
+                        "ok" if re.search(r"Password", prompt) else "no 'Password' on screen")
             self.qmp.type(gui.PASSWORD)
             self.qmp.keys("ret")
-            time.sleep(6)
+            time.sleep(8)
 
             self.search_and_open("tor browser", 90)
-            self.shot("09-tor-browser")
-            return 0
+            s9 = self.shot("09-tor-browser")
+            self.expect_change(s8, s9, "Tor Browser window")
+            return self.finish()
         finally:
             self.stop()
 
@@ -141,43 +233,22 @@ def main(argv):
         return 2
     iso, outdir, repo = argv[1:]
     os.makedirs(outdir, exist_ok=True)
+    pre = []
     try:
-        boot_menu(iso, outdir)
-    except Exception as exc:  # the desktop tour is still useful without it
-        print(f"boot menu capture failed: {exc}", file=sys.stderr)
-    rc = 1
-    try:
-        tour = Tour(iso, outdir, repo)
-        rc = tour.run()
-        if rc != 0:
-            # The custom 1600x900 mode may not reach the desktop; retry with
-            # the display the GUI test uses successfully.
-            print("design tour: retrying with -vga std", flush=True)
-            retry = Tour(iso, outdir, repo)
-            retry.display_args_override = ["-vga", "std"]
-            rc = retry.run()
+        menu = boot_menu(iso, outdir)
+        ok = not is_blank(menu) and "VOID" in open(menu[:-4] + ".txt", encoding="utf-8").read()
+        pre.append((ok, "boot menu shows the VOID OS theme", "ok" if ok else "blank or no 'VOID'"))
     except Exception as exc:
-        print(f"design tour failed: {exc!r}", flush=True)
-    report(outdir, rc)
-    return rc
-
-
-def report(outdir: str, rc: int) -> None:
-    """Annotation: which screenshots exist, their size and first OCR words."""
-    lines = []
-    for name in sorted(os.listdir(outdir)):
-        if name.endswith(".png"):
-            size = os.path.getsize(os.path.join(outdir, name))
-            txt = os.path.join(outdir, name[:-4] + ".txt")
-            words = ""
-            if os.path.exists(txt):
-                with open(txt, encoding="utf-8", errors="replace") as fh:
-                    words = " ".join(fh.read().split())[:90]
-            lines.append(f"{name} {size // 1024} KB: {words}")
-    print("\n".join(lines) or "no screenshots", flush=True)
-    if os.environ.get("GITHUB_ACTIONS") == "true":
-        msg = "%0A".join(l.replace("%", "%25") for l in lines) or "no screenshots"
-        print(f"::notice title=design tour (rc={rc}, {len(lines)} screenshots)::{msg}")
+        pre.append((False, "boot menu captured", repr(exc)))
+    tour = Tour(iso, outdir, repo)
+    tour.results.extend(pre)
+    for ok, name, ev in pre:
+        print(f"{'PASS  ' if ok else 'FAILED'}  {name} — {ev}", flush=True)
+    try:
+        return tour.run()
+    except Exception as exc:
+        tour.record(False, "design tour ran to the end", repr(exc))
+        return tour.finish()
 
 
 if __name__ == "__main__":

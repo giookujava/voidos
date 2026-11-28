@@ -105,7 +105,9 @@ class GuiTest:
         self.results = []
         self.shot_n = 0
         # Overridable: design-tour.py uses a laptop-like 1600x900 mode.
-        self.display_args = ["-vga", "std"]
+        # virtio-gpu: QEMU screendump reads the real scanout (std VGA returned
+        # stale frames while GNOME page-flipped — identical screenshots).
+        self.display_args = ["-device", "virtio-vga,xres=1600,yres=900", "-vga", "none"]
         os.makedirs(outdir, exist_ok=True)
 
     # --- VM ---------------------------------------------------------------------
@@ -219,6 +221,27 @@ class GuiTest:
         self.qmp.keys("tab")
         return False
 
+    def click_word(self, word_regex: str, label: str) -> bool:
+        """Click the centre of the first OCR word matching word_regex."""
+        boxes, (w, h) = self.word_boxes(label)
+        for word, left, top, bw, bh in boxes:
+            if re.search(word_regex, word):
+                self.qmp.click(left + bw // 2, top + bh // 2, w, h)
+                return True
+        return False
+
+    def submit_session_password(self) -> str:
+        """Fill the SR-01 dialog (click into each field) and press its button."""
+        p = self.fill_field(r"^Password$", PASSWORD, "password-dialog")
+        c = self.fill_field(r"^Confirm$", PASSWORD, "password-dialog")
+        # "Set password" is the dialog's OK button; Enter in a password entry
+        # does not necessarily activate it.
+        b = self.click_word(r"^Set$", "password-dialog-button")
+        if not b:
+            self.qmp.keys("ret")
+        time.sleep(6)
+        return f"labels found: Password={p} Confirm={c}; button clicked={b}"
+
     def record(self, ok: bool, name: str, evidence: str):
         self.results.append((ok, name, evidence))
         print(f"{'PASS  ' if ok else 'FAILED'}  {name} — {evidence}", flush=True)
@@ -238,17 +261,12 @@ class GuiTest:
             self.record(bool(text), "SR-01 session-password dialog shown at login",
                         "OCR found the dialog text" if text else "dialog text not seen on screen")
             if text:
-                # Click into each field (keyboard focus is not guaranteed for
-                # an autostarted dialog), located by OCR word boxes.
-                self.fill_field(r"^Password$", PASSWORD, "password-dialog")
-                self.fill_field(r"^Confirm$", PASSWORD, "password-dialog")
-                self.qmp.keys("ret")
-                time.sleep(5)
-                self.screen("after-password")
+                found = self.submit_session_password()
+                after = " ".join(self.screen("after-password").split())[:160]
                 ok = self.wait_serial(r"void-status: overall=[^\r\n]*session_password=protected", 200)
                 self.record(ok, "SR-01 session password set (token consumed)",
                             "void-status: session_password=protected" if ok
-                            else f"last summary: {self.last_summary() or 'none'}")
+                            else f"{found}; screen after submit: '{after}'")
 
             # Screen lock
             self.qmp.keys("meta_l", "l")
@@ -302,7 +320,8 @@ class GuiTest:
         if os.environ.get("GITHUB_ACTIONS") == "true":
             level = "notice" if all(ok for ok, _, _ in self.results) else "error"
             msg = "%0A".join(l.replace("%", "%25")[:200] for l in lines)
-            print(f"::{level} title=GUI test (GNOME, session password, lock screen, Tor Browser)::{msg}")
+            title = getattr(self, "title", "GUI test (GNOME, session password, lock screen, Tor Browser)")
+            print(f"::{level} title={title}::{msg}")
         return 0 if self.results and all(ok for ok, _, _ in self.results) else 1
 
 

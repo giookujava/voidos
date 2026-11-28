@@ -28,3 +28,16 @@ EOF
 
 printf 'VOID OS %s (%s) - Privacy by Design\n\n' "${VOID_VERSION}" "${VOID_CHANNEL}" > /etc/issue
 : > /etc/motd
+
+# AccountsService user file (avatar) must be root-only; icon world-readable.
+if [ -f /var/lib/AccountsService/users/void ]; then
+	chmod 0600 /var/lib/AccountsService/users/void
+	chmod 0644 /var/lib/AccountsService/icons/void
+fi
+# Refresh the hicolor icon cache for the VOID OS icons (if the tool exists).
+for t in gtk4-update-icon-cache gtk-update-icon-cache; do
+	if command -v "$t" >/dev/null 2>&1; then
+		"$t" -f -t /usr/share/icons/hicolor || true
+		break
+	fi
+done

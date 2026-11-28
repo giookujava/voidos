@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" width="256" height="256">
+  <title>VOID OS user avatar</title>
+  <circle cx="128" cy="128" r="128" fill="#181818"/>
+  <circle cx="128" cy="128" r="70" fill="none" stroke="#A8ADB3" stroke-width="10"/>
+  <circle cx="128" cy="128" r="33" fill="none" stroke="#A8ADB3" stroke-width="3.5" opacity="0.55"/>
+</svg>

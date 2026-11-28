@@ -18,13 +18,13 @@ titlebar-font='Inter Semi-Bold 11'
 button-layout='close,minimize,maximize:'
 
 [org/gnome/desktop/background]
-picture-uri='file:///usr/share/backgrounds/void-os/void-os-dark.svg'
-picture-uri-dark='file:///usr/share/backgrounds/void-os/void-os-dark.svg'
+picture-uri='file:///usr/share/backgrounds/void-os/void-os-dark.png'
+picture-uri-dark='file:///usr/share/backgrounds/void-os/void-os-dark.png'
 picture-options='zoom'
 primary-color='#101010'
 
 [org/gnome/desktop/screensaver]
-picture-uri='file:///usr/share/backgrounds/void-os/void-os-dark.svg'
+picture-uri='file:///usr/share/backgrounds/void-os/void-os-dark.png'
 primary-color='#101010'
 
 [org/gnome/shell]
