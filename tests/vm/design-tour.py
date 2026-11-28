@@ -83,7 +83,7 @@ class Tour(gui.GuiTest):
         time.sleep(wait)
 
     def run(self) -> int:
-        self.display_args = DISPLAY
+        self.display_args = getattr(self, "display_args_override", DISPLAY)
         self.boot()
         try:
             if not self.wait_serial(r"GNOME Shell started", 900):
@@ -145,7 +145,39 @@ def main(argv):
         boot_menu(iso, outdir)
     except Exception as exc:  # the desktop tour is still useful without it
         print(f"boot menu capture failed: {exc}", file=sys.stderr)
-    return Tour(iso, outdir, repo).run()
+    rc = 1
+    try:
+        tour = Tour(iso, outdir, repo)
+        rc = tour.run()
+        if rc != 0:
+            # The custom 1600x900 mode may not reach the desktop; retry with
+            # the display the GUI test uses successfully.
+            print("design tour: retrying with -vga std", flush=True)
+            retry = Tour(iso, outdir, repo)
+            retry.display_args_override = ["-vga", "std"]
+            rc = retry.run()
+    except Exception as exc:
+        print(f"design tour failed: {exc!r}", flush=True)
+    report(outdir, rc)
+    return rc
+
+
+def report(outdir: str, rc: int) -> None:
+    """Annotation: which screenshots exist, their size and first OCR words."""
+    lines = []
+    for name in sorted(os.listdir(outdir)):
+        if name.endswith(".png"):
+            size = os.path.getsize(os.path.join(outdir, name))
+            txt = os.path.join(outdir, name[:-4] + ".txt")
+            words = ""
+            if os.path.exists(txt):
+                with open(txt, encoding="utf-8", errors="replace") as fh:
+                    words = " ".join(fh.read().split())[:90]
+            lines.append(f"{name} {size // 1024} KB: {words}")
+    print("\n".join(lines) or "no screenshots", flush=True)
+    if os.environ.get("GITHUB_ACTIONS") == "true":
+        msg = "%0A".join(l.replace("%", "%25") for l in lines) or "no screenshots"
+        print(f"::notice title=design tour (rc={rc}, {len(lines)} screenshots)::{msg}")
 
 
 if __name__ == "__main__":
