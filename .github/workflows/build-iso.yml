@@ -12,7 +12,7 @@ on:
   push:
     # Every branch gets the full pipeline (checks, ISO, VM regression tests),
     # so a branch is verified before it is merged into main.
-    branches: ["**"]
+    branches: ["**", "!ci-screenshots"]
     tags: ["v*"]
     paths-ignore:
       - "**.md"
@@ -164,3 +164,50 @@ jobs:
       - name: Firmware boot test — UEFI Secure Boot (OVMF + MS keys -> shim -> GRUB)
         if: always()
         run: sh tests/vm/firmware-boot.sh "$(ls releases/*/*.iso | head -n 1)" uefi-sb
+      # Design review: real screenshots of the running system (not a test).
+      - name: Design tour (real screenshots from the VM)
+        if: always()
+        run: python3 -I tests/vm/design-tour.py "$(ls releases/*/*.iso | head -n 1)" design-screenshots "$PWD"
+      - name: Upload design screenshots
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: design-screenshots
+          path: design-screenshots/
+          retention-days: 14
+          if-no-files-found: ignore
+
+  # Publishes the screenshots to the `ci-screenshots` branch so they can be
+  # viewed on GitHub without downloading artifacts. Only this job can write,
+  # and only that branch. Pushes made with GITHUB_TOKEN do not start runs.
+  screenshots:
+    needs: vm-tests
+    if: always() && needs.vm-tests.result != 'skipped'
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - name: Download design screenshots
+        continue-on-error: true
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        with:
+          name: design-screenshots
+          path: shots
+      - name: Publish to the ci-screenshots branch
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          if [ ! -d shots ] || [ -z "$(ls shots/*.png 2>/dev/null)" ]; then echo "no screenshots"; exit 0; fi
+          dir="${GITHUB_REF_NAME//\//-}"
+          git init -q pub && cd pub
+          git remote add origin "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git"
+          if git fetch -q --depth 1 origin ci-screenshots; then git checkout -q -b ci-screenshots FETCH_HEAD; else git checkout -q --orphan ci-screenshots; fi
+          rm -rf "${dir}" && mkdir -p "${dir}"
+          cp ../shots/*.png ../shots/*.txt "${dir}/" 2>/dev/null || true
+          printf 'run %s\ncommit %s\nref %s\n' "${GITHUB_RUN_ID}" "${GITHUB_SHA}" "${GITHUB_REF_NAME}" > "${dir}/RUN.txt"
+          git add -A
+          git -c user.name="github-actions[bot]" -c user.email="41898282+github-actions[bot]@users.noreply.github.com" \
+            commit -qm "screenshots: ${dir} (run ${GITHUB_RUN_ID})" || exit 0
+          git push -q origin ci-screenshots
+          echo "::notice title=Screenshots published::https://github.com/${GITHUB_REPOSITORY}/tree/ci-screenshots/${dir}"

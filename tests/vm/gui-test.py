@@ -90,6 +90,8 @@ class GuiTest:
         self.serial = os.path.join(self.work, "serial.log")
         self.results = []
         self.shot_n = 0
+        # Overridable: design-tour.py uses a laptop-like 1600x900 mode.
+        self.display_args = ["-vga", "std"]
         os.makedirs(outdir, exist_ok=True)
 
     # --- VM ---------------------------------------------------------------------
@@ -112,7 +114,7 @@ class GuiTest:
         accel = ["-enable-kvm", "-cpu", "host"] if os.access("/dev/kvm", os.W_OK) else []
         self.qemu = subprocess.Popen(
             ["qemu-system-x86_64", *accel, "-m", "4096", "-smp", "2",
-             "-display", "none", "-vga", "std",
+             "-display", "none", *self.display_args,
              "-cdrom", self.iso, "-kernel", f"{self.work}/vmlinuz",
              "-initrd", f"{self.work}/initrd.img", "-append", " ".join(cmdline),
              "-nic", "user,model=virtio-net-pci",
