@@ -26,6 +26,15 @@ All notable changes to VOID OS. Format: [Keep a Changelog](https://keepachangelo
 - Tests: static checks, QEMU boot smoke tests (online/offline), in-system
   leak tests.
 
+### Fixed (found by the first CI builds)
+- ShellCheck findings SC2154, SC2044, SC2164; static-check script false PASS.
+- ISO build failed at `lb chroot_archives chroot remove`: live-build runs
+  `apt-get update` with the image's final sources, and `tor+https://`
+  sources cannot work without Tor at build time. The image now uses plain
+  `https://` sources plus APT's `socks5h://127.0.0.1:9050` proxy, enabled at
+  boot via tmpfiles.d (APT still reaches mirrors only through Tor; the
+  firewall blocks any other path). `apt-transport-tor` removed.
+
 ### Known issues
 - See SECURITY.md (KI-1 … KI-9). The ISO has not been built or booted yet.
 

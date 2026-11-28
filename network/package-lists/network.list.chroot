@@ -4,9 +4,6 @@ torsocks
 obfs4proxy
 snowflake-client
 
-# APT can only reach mirrors through Tor
-apt-transport-tor
-
 # Connection management
 network-manager
 wpasupplicant
