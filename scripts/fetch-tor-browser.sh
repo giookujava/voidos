@@ -29,17 +29,28 @@ fetch "${INDEX_URL}" "${cache}/downloads.json"
 
 # Extract version, tarball URL and signature URL for linux-x86_64.
 TB_VERSION=""; TB_URL=""; TB_SIG_URL=""
-eval "$(python3 -I - "${cache}/downloads.json" <<'PY'
+min_version=$(sed -e 's/#.*//' -e '/^[[:space:]]*$/d' "$(dirname "$0")/tor-browser-min-version" | head -n 1)
+eval "$(python3 -I - "${cache}/downloads.json" "${min_version}" <<'PY'
 import json, re, sys, urllib.parse
 data = json.load(open(sys.argv[1]))
+minimum = sys.argv[2]
 entry = data["downloads"]["linux-x86_64"]["ALL"]
 version, binary, sig = data["version"], entry["binary"], entry["sig"]
 for url in (binary, sig):
     u = urllib.parse.urlparse(url)
     if u.scheme != "https" or u.hostname not in ("dist.torproject.org", "archive.torproject.org"):
         sys.exit(f"unexpected download URL: {url}")
-if not re.fullmatch(r"[0-9][0-9a-z.]*", version):
+if not re.fullmatch(r"[0-9]+(\.[0-9]+)*", version):
     sys.exit(f"unexpected version string: {version}")
+# Rollback protection: a valid signature does not prove the release is
+# current. Refuse anything older than the pinned minimum version.
+def key(v):
+    return [int(x) for x in v.split(".")]
+if key(version) < key(minimum):
+    sys.exit(f"Tor Browser {version} is older than the minimum {minimum} (rollback?)")
+# The tarball name must carry the same version as the index.
+if f"-{version}.tar.xz" not in binary or not sig.startswith(binary):
+    sys.exit(f"download URL does not match version {version}: {binary}")
 print(f"TB_VERSION='{version}'")
 print(f"TB_URL='{binary}'")
 print(f"TB_SIG_URL='{sig}'")
@@ -67,7 +78,14 @@ fi
 # VALIDSIG's last field is the fingerprint of the primary key that made the
 # signature (a subkey may have signed).
 status=$(gpg --batch --status-fd 1 --verify "${signature}" "${tarball}" 2>/dev/null || true)
-if ! printf '%s\n' "${status}" | grep -Eq "^\[GNUPG:\] VALIDSIG .* ${TB_KEY_FPR}\$"; then
+# Reject expired, revoked, bad or unverifiable signatures outright.
+if printf '%s\n' "${status}" | grep -Eq '^\[GNUPG:\] (EXPSIG|EXPKEYSIG|REVKEYSIG|BADSIG|ERRSIG|NO_PUBKEY) '; then
+	echo "fetch-tor-browser: SIGNATURE REJECTED:" >&2
+	printf '%s\n' "${status}" | grep -E '^\[GNUPG:\] (EXPSIG|EXPKEYSIG|REVKEYSIG|BADSIG|ERRSIG|NO_PUBKEY) ' >&2
+	exit 1
+fi
+if ! printf '%s\n' "${status}" | grep -Eq '^\[GNUPG:\] GOODSIG ' ||
+	! printf '%s\n' "${status}" | grep -Eq "^\[GNUPG:\] VALIDSIG .* ${TB_KEY_FPR}\$"; then
 	echo "fetch-tor-browser: SIGNATURE VERIFICATION FAILED for ${tarball}" >&2
 	exit 1
 fi

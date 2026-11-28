@@ -53,7 +53,7 @@ GOOD_SYSCTL = {
 
 CMDLINE = ("BOOT_IMAGE=/live/vmlinuz boot=live components quiet init_on_alloc=1 "
            "init_on_free=1 slab_nomerge vsyscall=none randomize_kstack_offset=on pti=on "
-           "ipv6.disable=1")
+           "systemd.swap=0 systemd.gpt_auto=0 ipv6.disable=1")
 
 
 class Fixture:
@@ -80,6 +80,11 @@ class Fixture:
                    "system_tor (enforce)\n/usr/bin/evince (enforce)\n")
         for key, value in GOOD_SYSCTL.items():
             self.write(f"/proc/sys/{key}", value + "\n")
+        self.write("/etc/passwd", "root:x:0:0:root:/root:/bin/bash\n"
+                                  "void:x:1000:1000:VOID:/home/void:/bin/bash\n")
+        self.write("/etc/group", "root:x:0:\nnetdev:x:108:void\nvoid:x:1000:\n")
+        self.write("/etc/shadow", "root:!*:20000:0:99999:7:::\nvoid:$y$j9T$abc:20000::::::\n")
+        self.write("/run/void/session-token-issued", "")
         # IPv6 disabled in kernel: /proc/sys/net/ipv6 absent.
 
     def write(self, path, content):
@@ -272,6 +277,36 @@ class VoidStatusTests(unittest.TestCase):
     def test_old_build_warns(self):
         self.fx.write("/etc/void-release", 'VOID_BUILD_DATE="2026-08-01T00:00:00Z"\n')
         self.assertEqual(self.fx.results()["updates"].state, State.WARNING)
+
+    # --- privileges / session password ---------------------------------------------------
+    def test_privileges_good(self):
+        self.assertEqual(self.fx.results()["privileges"].state, State.PROTECTED)
+
+    def test_sudo_or_privileged_group_is_failed(self):
+        self.fx.write("/usr/bin/sudo", "")
+        self.assertEqual(self.fx.results()["privileges"].state, State.FAILED)
+
+    def test_privileged_group_is_failed(self):
+        self.fx.write("/etc/group", "root:x:0:\nnetdev:x:108:void\nsudo:x:27:void\n")
+        self.assertEqual(self.fx.results()["privileges"].state, State.FAILED)
+
+    def test_extra_uid0_and_root_password_are_failed(self):
+        self.fx.write("/etc/passwd", "root:x:0:0::/root:/bin/sh\ntoor:x:0:0::/root:/bin/sh\n")
+        self.assertEqual(self.fx.results()["privileges"].state, State.FAILED)
+        self.fx.write("/etc/passwd", "root:x:0:0::/root:/bin/sh\n")
+        self.fx.write("/etc/shadow", "root:$y$j9T$hash:20000::::::\n")
+        self.assertEqual(self.fx.results()["privileges"].state, State.FAILED)
+
+    def test_unexpected_group_is_warning(self):
+        self.fx.write("/etc/group", "netdev:x:108:void\naudio:x:29:void\n")
+        self.assertEqual(self.fx.results()["privileges"].state, State.WARNING)
+
+    def test_session_password_states(self):
+        self.assertEqual(self.fx.results()["session_password"].state, State.PROTECTED)
+        self.fx.write("/run/void/session/token", "abc\n")
+        self.assertEqual(self.fx.results()["session_password"].state, State.WARNING)
+        os.remove(os.path.join(self.fx.root, "run/void/session-token-issued"))
+        self.assertEqual(self.fx.results()["session_password"].state, State.FAILED)
 
     # --- report ---------------------------------------------------------------------------
     def test_stale_report_is_unverified(self):

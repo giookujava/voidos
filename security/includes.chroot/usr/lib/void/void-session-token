@@ -1,0 +1,38 @@
+#!/bin/sh
+# VOID OS: replace live-config's publicly known default password ("live")
+# with a random one-time token before anyone can log in or lock the screen.
+#
+# The token is handed only to the session user (/run/void/session/token,
+# 0400, inside a 0700 directory) so that the first-login dialog
+# (/usr/lib/void/void-session-password) can run the normal `passwd` with it
+# as the "current password" and set the user's own session password.
+# Nothing is written to disk: /run is RAM.
+set -eu
+
+user=void
+marker=/run/void/session-token-issued
+
+if ! id "${user}" >/dev/null 2>&1; then
+	echo "void-session-token: user ${user} does not exist; nothing to do" >&2
+	exit 0
+fi
+
+# 24 characters from the kernel CSPRNG, alphanumeric only.
+token=$(head -c 64 /dev/urandom | base64 | tr -dc 'A-Za-z0-9' | cut -c1-24)
+[ "${#token}" -eq 24 ] || { echo "void-session-token: could not generate token" >&2; exit 1; }
+
+# chpasswd reads "user:password" from stdin: the token never appears in argv.
+printf '%s:%s\n' "${user}" "${token}" | chpasswd
+
+install -d -m 0755 -o root -g root /run/void
+install -d -m 0700 -o "${user}" -g "${user}" /run/void/session
+(
+	umask 077
+	printf '%s\n' "${token}" > /run/void/session/token
+)
+chown "${user}:${user}" /run/void/session/token
+chmod 0400 /run/void/session/token
+
+# Root-owned marker so void-status can tell "token issued" from "never ran".
+: > "${marker}"
+chmod 0644 "${marker}"

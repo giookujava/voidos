@@ -40,7 +40,7 @@ project maintainer; do not open public issues for vulnerabilities.
 | KI-6 | Medium | No runtime integrity verification (dm-verity); only a boot-menu medium checksum check | Phase 2 evaluation |
 | KI-7 | Low | Tor Browser cannot show its circuit display (no control-port access) | Evaluate a filtered control port (Phase 2) |
 | KI-8 | Low | Captive portals (hotel Wi-Fi login pages) are not supported | By design for now |
-| KI-9 | — | The ISO has not yet been built and booted; every item in THREAT-MODEL.md is unverified until `tests/vm` passes | Phase 1 completion |
+| KI-9 | — | VM boot tests pass (firewall, Tor, DNS, IPv6, swap, live session, kernel, MAC verified by void-status in QEMU), but boot loaders, Secure Boot, GNOME, Tor Browser, persistence and real hardware are still unverified | Firmware tests, in-system leak tests, hardware tests |
 
 ## Release criteria
 

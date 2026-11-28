@@ -4,14 +4,14 @@ name: build-iso
 # version tags only. Release signing is NOT done in CI: signing keys never
 # leave the release manager's machine (scripts/sign-release.sh).
 #
-# Supply chain TODO before a public release: pin every action to a full
-# commit SHA instead of a tag.
+# Supply chain: every action is pinned to a full commit SHA (tag in the
+# comment). Update SHAs deliberately, after reviewing the action release.
 
 on:
   workflow_dispatch:
   push:
-    # Every branch gets unit + static checks; the ISO is only built for main,
-    # version tags and manual runs (see the `if:` on the iso job).
+    # Every branch gets the full pipeline (checks, ISO, VM regression tests),
+    # so a branch is verified before it is merged into main.
     branches: ["**"]
     tags: ["v*"]
     paths-ignore:
@@ -31,21 +31,32 @@ jobs:
   checks:
     runs-on: ubuntu-24.04
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
       - name: Install check tools
         run: sudo apt-get update && sudo apt-get install -y --no-install-recommends shellcheck python3 dconf-cli
       - name: Unit tests
-        run: python3 -I -m unittest discover -s tests/unit -t tests/unit -v
+        shell: bash
+        run: |
+          set +e
+          python3 -I -m unittest discover -s tests/unit -t tests/unit -v > unit.log 2>&1
+          rc=$?
+          cat unit.log
+          if [ "$rc" -ne 0 ]; then
+            # Failures as annotations (readable without log access).
+            grep -nE '^(FAIL|ERROR):|Error:|Exception|assert|Traceback|line [0-9]+' unit.log | cut -c1-180 | head -n 30 \
+              | sed 's/%/%25/g' | awk 'BEGIN{ORS="%0A"} {print}' > unit-ann.txt
+            echo "::error title=unit test failures::$(cat unit-ann.txt)"
+          fi
+          exit "$rc"
       - name: Static checks
         run: sh tests/static/run-static-checks.sh
 
   iso:
     needs: checks
-    if: github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/') || github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-24.04
     timeout-minutes: 240
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
       - name: Free disk space for live-build
         run: |
           sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /opt/hostedtoolcache/CodeQL
@@ -82,7 +93,7 @@ jobs:
           echo "::error title=build output (last 20 lines)::$(clean | tail -n 20 | enc)"
       - name: Upload ISO, SBOM and checksums
         if: success()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: void-os-iso
           path: |
@@ -92,7 +103,7 @@ jobs:
           if-no-files-found: error
       - name: Upload build logs
         if: failure()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: void-os-build-logs
           path: |
@@ -105,8 +116,8 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 60
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/download-artifact@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
         with:
           name: void-os-iso
       - name: Verify downloaded ISO against SHA256SUMS (sha256sum -c)
@@ -117,10 +128,39 @@ jobs:
           echo "::notice title=ISO SHA-256 (verified after artifact transfer)::$(sha256sum ./*.iso)"
       - name: Install QEMU
         run: |
-          sudo apt-get update && sudo apt-get install -y --no-install-recommends qemu-system-x86 xorriso
+          sudo apt-get update && sudo apt-get install -y --no-install-recommends qemu-system-x86 xorriso ovmf cryptsetup-bin parted e2fsprogs python3 tesseract-ocr
           # Use KVM when the runner exposes it
           if [ -e /dev/kvm ]; then sudo chmod 666 /dev/kvm; fi
       - name: Network failure test (offline boot must not claim protection)
         run: sh tests/vm/boot-smoke.sh "$(ls releases/*/*.iso | head -n 1)" offline
       - name: Online boot test (Tor bootstrap)
+        if: always()
         run: sh tests/vm/boot-smoke.sh "$(ls releases/*/*.iso | head -n 1)" online
+      - name: Desktop boot test (GDM -> GNOME Shell, graphical.target)
+        if: always()
+        run: sh tests/vm/boot-smoke.sh "$(ls releases/*/*.iso | head -n 1)" desktop
+      - name: Encrypted Persistent Storage test (LUKS2, passphrase at boot)
+        if: always()
+        run: sudo sh tests/vm/persistence-test.sh "$(ls releases/*/*.iso | head -n 1)"
+      - name: GUI test (GNOME desktop, session password dialog, lock screen, Tor Browser)
+        if: always()
+        run: python3 -I tests/vm/gui-test.py "$(ls releases/*/*.iso | head -n 1)" gui-screenshots "$PWD"
+      - name: Upload GUI screenshots
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: gui-screenshots
+          path: gui-screenshots/
+          retention-days: 7
+          if-no-files-found: ignore
+      # Real firmware + boot loader chain, checked from outside via pcap.
+      # A missing firmware file makes the step fail (exit 77), never pass.
+      - name: Firmware boot test — BIOS (SeaBIOS -> GRUB)
+        if: always()
+        run: sh tests/vm/firmware-boot.sh "$(ls releases/*/*.iso | head -n 1)" bios
+      - name: Firmware boot test — UEFI (OVMF -> GRUB)
+        if: always()
+        run: sh tests/vm/firmware-boot.sh "$(ls releases/*/*.iso | head -n 1)" uefi
+      - name: Firmware boot test — UEFI Secure Boot (OVMF + MS keys -> shim -> GRUB)
+        if: always()
+        run: sh tests/vm/firmware-boot.sh "$(ls releases/*/*.iso | head -n 1)" uefi-sb

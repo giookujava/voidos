@@ -25,3 +25,7 @@ fi
 sed -i -E 's/^UMASK[[:space:]]+[0-9]+/UMASK\t\t077/' /etc/login.defs
 sed -i -E 's/^#?HOME_MODE[[:space:]]+[0-9]+/HOME_MODE\t0700/' /etc/login.defs
 grep -q '^HOME_MODE' /etc/login.defs || printf 'HOME_MODE\t0700\n' >> /etc/login.defs
+
+# SR-01: replace the public default password "live" with a one-time token
+chmod 0755 /usr/lib/void/void-session-token
+systemctl enable void-session-token.service
