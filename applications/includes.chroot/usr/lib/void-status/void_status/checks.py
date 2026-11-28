@@ -486,11 +486,76 @@ def check_tor_browser(env: Env, ctx: dict) -> CheckResult:
                        f"Official Tor Browser {version} (signature verified at build time).")
 
 
+SESSION_USER = "void"
+ALLOWED_USER_GROUPS = {"netdev"}  # kernel/cmdline.conf live-config.user-default-groups
+PRIVILEGED_GROUPS = {"sudo", "wheel", "adm", "root", "disk", "shadow", "debian-tor", "kmem"}
+
+
+def check_privileges(env: Env, ctx: dict) -> CheckResult:
+    title = "Least privilege"
+    passwd = env.read("/etc/passwd")
+    group = env.read("/etc/group")
+    if passwd is None or group is None:
+        return CheckResult("privileges", title, State.UNVERIFIED, "Account databases could not be read.")
+    problems, warnings = [], []
+    for sudo in ("/usr/bin/sudo", "/usr/bin/doas", "/usr/bin/pkexec"):
+        if env.exists(sudo):
+            (problems if sudo != "/usr/bin/pkexec" else warnings).append(f"{sudo} is installed")
+    uid0 = [l.split(":")[0] for l in passwd.splitlines()
+            if l.count(":") >= 3 and l.split(":")[2] == "0" and l.split(":")[0] != "root"]
+    if uid0:
+        problems.append("additional UID 0 account(s): " + ", ".join(uid0))
+    shadow = env.read("/etc/shadow")
+    if shadow is not None:
+        root = next((l.split(":") for l in shadow.splitlines() if l.startswith("root:")), None)
+        if root and len(root) > 1 and not root[1].startswith(("!", "*")):
+            problems.append("the root account has a usable password")
+    member_of = sorted(l.split(":")[0] for l in group.splitlines()
+                       if l.count(":") >= 3 and SESSION_USER in l.split(":")[3].split(","))
+    extra = [g for g in member_of if g not in ALLOWED_USER_GROUPS]
+    privileged = [g for g in extra if g in PRIVILEGED_GROUPS]
+    if privileged:
+        problems.append(f"{SESSION_USER} is in privileged group(s): " + ", ".join(privileged))
+    elif extra:
+        warnings.append(f"{SESSION_USER} is in unexpected group(s): " + ", ".join(extra))
+    details = [f"{SESSION_USER} groups: {', '.join(member_of) or 'none'}"]
+    if shadow is None:
+        details.append("root lock state not checked (/etc/shadow unreadable)")
+    if problems:
+        return CheckResult("privileges", title, State.FAILED,
+                           "A way to gain administrator rights exists.", problems + warnings + details)
+    if warnings:
+        return CheckResult("privileges", title, State.WARNING,
+                           "Privileges are wider than expected.", warnings + details)
+    if shadow is None:
+        return CheckResult("privileges", title, State.UNVERIFIED,
+                           "No sudo and no extra UID 0; root lock state unverified.", details)
+    return CheckResult("privileges", title, State.PROTECTED,
+                       "No sudo, root locked, no administrative group membership.", details)
+
+
+def check_session_password(env: Env, ctx: dict) -> CheckResult:
+    title = "Session password"
+    if "boot=live" not in _cmdline_tokens(env):
+        return CheckResult("session_password", title, State.NOT_AVAILABLE,
+                           "Not a VOID OS live session.")
+    if not env.exists("/run/void/session-token-issued"):
+        return CheckResult("session_password", title, State.FAILED,
+                           "The default live password may still be active "
+                           "(void-session-token.service did not run).")
+    if env.exists("/run/void/session/token"):
+        return CheckResult("session_password", title, State.WARNING,
+                           "No session password set yet: the screen lock cannot be "
+                           "used. Set one in the dialog shown after login.")
+    return CheckResult("session_password", title, State.PROTECTED,
+                       "A session password chosen by the user unlocks the screen.")
+
+
 CHECKS = (
     check_firewall, check_tor, check_dns, check_ipv6, check_swap,
     check_persistence, check_encryption, check_live, check_apparmor,
     check_integrity, check_kernel, check_mac, check_network,
-    check_updates, check_tor_browser,
+    check_updates, check_tor_browser, check_privileges, check_session_password,
 )
 
 

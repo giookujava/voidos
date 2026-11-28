@@ -154,5 +154,21 @@ else
 	ok "no setuid/setgid added"
 fi
 
+# 13. Every GitHub Action is pinned to a full commit SHA (supply chain, SR-10)
+unpinned=$(grep -nE '^[[:space:]]*-?[[:space:]]*uses:' .github/workflows/*.yml |
+	grep -vE 'uses:[[:space:]]*[^@[:space:]]+@[0-9a-f]{40}([[:space:]]|$)' || true)
+if [ -n "${unpinned}" ]; then
+	bad "GitHub Actions not pinned to a commit SHA: ${unpinned}"
+else
+	ok "GitHub Actions pinned to commit SHAs"
+fi
+
+# 14. The container base image is pinned by digest
+if grep -qE '^ARG BASE=[^ ]+@sha256:[0-9a-f]{64}$' build/Containerfile; then
+	ok "base image pinned by digest"
+else
+	bad "build/Containerfile base image not pinned by digest"
+fi
+
 printf '\nstatic checks: %d passed, %d failed, %d skipped\n' "${pass}" "${fail}" "${skip}"
 [ "${fail}" -eq 0 ]

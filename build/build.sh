@@ -129,6 +129,31 @@ for forbidden in sudo openssh-server avahi-daemon cups; do
 		die "forbidden package in image: ${forbidden}"
 	fi
 done
+# 3. Things that must be in the image (security fixes SR-01, SR-06).
+for required in intel-microcode amd64-microcode zenity nftables tor apparmor cryptsetup-initramfs; do
+	chroot "${WORK}/chroot" dpkg-query -W -f='${Status}' "${required}" 2>/dev/null | grep -q 'install ok installed' ||
+		die "required package missing from image: ${required}"
+done
+for unit in nftables.service tor.service void-resolv.service void-session-token.service void-status.timer apparmor.service; do
+	chroot "${WORK}/chroot" systemctl is-enabled "${unit}" >/dev/null 2>&1 ||
+		die "unit not enabled in image: ${unit}"
+done
+# 4. Tor Browser must be able to load all its libraries (catches missing
+#    runtime dependencies, which --apt-recommends false makes likely).
+if [ -d "${WORK}/chroot/opt/tor-browser/Browser" ]; then
+	missing=$(chroot "${WORK}/chroot" sh -c '
+		cd /opt/tor-browser/Browser || exit 1
+		for f in firefox.real firefox libxul.so; do
+			[ -f "$f" ] || continue
+			head -c 4 "$f" | grep -q "ELF" || continue
+			LD_LIBRARY_PATH=/opt/tor-browser/Browser ldd "$f"
+		done' 2>&1 | grep 'not found' | sort -u || true)
+	if [ -n "${missing}" ]; then
+		printf '%s\n' "${missing}" >&2
+		die "Tor Browser has unresolved shared libraries (add the Debian packages that provide them)"
+	fi
+	echo "Tor Browser: all shared libraries resolve"
+fi
 
 # --------------------------------------------------------------------------- artefacts
 name="void-os-${VOID_VERSION}-amd64"

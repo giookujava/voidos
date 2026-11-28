@@ -1,11 +1,12 @@
 #!/bin/sh
 # Boot a VOID OS ISO in QEMU and assert security state via void-status.
 #
-# Usage: tests/vm/boot-smoke.sh <iso> [online|offline]
+# Usage: tests/vm/boot-smoke.sh <iso> [online|offline|desktop]
 #   online   user-mode NIC; expects Tor to bootstrap (needs Internet access)
 #   offline  no NIC (Network Failure Test); expects Tor NOT protected and the
 #            overall status NOT protected - VOID OS must never claim
 #            protection it cannot verify.
+#   desktop  real default target: GDM autologin -> GNOME Shell must start
 #
 # The kernel command line comes from kernel/cmdline.conf (the same source as
 # the boot menu) plus serial-console options, so the test boots what users
@@ -45,7 +46,10 @@ xorriso -osirrox on -indev "${ISO}" -extract "${kpath}" "${work}/vmlinuz" \
 	die "cannot extract ${kpath} / ${ipath} from ${ISO}" 2
 
 append=$(sed -e 's/#.*//' -e '/^[[:space:]]*$/d' "${REPO}/kernel/cmdline.conf" | tr -s '[:space:]' ' ')
-append="${append} console=ttyS0,115200 systemd.journald.forward_to_console=1 systemd.unit=multi-user.target"
+append="${append} console=ttyS0,115200 systemd.journald.forward_to_console=1"
+# online/offline stop at multi-user.target; desktop boots the real default
+# (graphical.target: GDM autologin -> GNOME Shell).
+[ "${MODE}" = "desktop" ] || append="${append} systemd.unit=multi-user.target"
 append=$(printf '%s' "${append}" | sed 's/ quiet / /')
 
 accel=""
@@ -53,6 +57,7 @@ accel=""
 case "${MODE}" in
 	online)  nic="-nic user,model=virtio-net-pci" ;;
 	offline) nic="-nic none" ;;
+	desktop) nic="-nic user,model=virtio-net-pci -vga std" ;;
 	*) echo "boot-smoke: unknown mode ${MODE}" >&2; exit 2 ;;
 esac
 
@@ -74,6 +79,8 @@ while [ "$(date +%s)" -lt "${deadline}" ]; do
 	if [ "${MODE}" = "offline" ]; then
 		# Give Tor time to fail; two reports are enough.
 		[ "$(grep -c 'void-status: overall=' "${log}")" -ge 2 ] && break
+	elif [ "${MODE}" = "desktop" ]; then
+		grep -aq 'GNOME Shell started' "${log}" && break
 	else
 		printf '%s' "${summary}" | grep -q 'tor=protected' && break
 	fi
@@ -110,7 +117,21 @@ expect ipv6 protected
 expect swap protected
 expect live protected
 expect encryption protected
-if [ "${MODE}" = "offline" ]; then
+# SR-05 / SR-01: least privilege, and the default live password is gone
+# (nobody has set a session password in an unattended VM, so: warning).
+expect privileges protected
+expect session_password warning
+if [ "${MODE}" = "desktop" ]; then
+	for evidence in 'Started gdm.service' 'session .* of user void' 'GNOME Shell started'; do
+		if grep -aqE "${evidence}" "${log}"; then
+			echo "PASS   desktop: ${evidence}"
+		else
+			echo "FAILED desktop: no '${evidence}' in the journal"; fail=1
+		fi
+	done
+	shell_errors=$(grep -aE 'gnome-shell.*(Failed|failed|error|Error)' "${log}" | tr -d '\r' | cut -c1-160 | head -n 5 || true)
+	[ -n "${shell_errors}" ] && printf 'INFO   gnome-shell messages:\n%s\n' "${shell_errors}"
+elif [ "${MODE}" = "offline" ]; then
 	expect_not tor protected
 	expect_not overall protected
 else
