@@ -16,7 +16,7 @@ sys.path.insert(0, os.path.join(HERE, "..", "..", "applications", "includes.chro
                                 "usr", "lib", "void-status"))
 
 from void_status import checks  # noqa: E402
-from void_status.cli import apply_staleness, build_report  # noqa: E402
+from void_status.cli import apply_staleness, build_report, detail_lines, summary_line  # noqa: E402
 from void_status.model import State, overall_state  # noqa: E402
 from void_status.tor_control import TorControlError, parse_bootstrap_phase  # noqa: E402
 
@@ -308,6 +308,17 @@ class VoidStatusTests(unittest.TestCase):
     def test_unexpected_group_is_warning(self):
         self.fx.write("/etc/group", "netdev:x:108:void\naudio:x:29:void\n")
         self.assertEqual(self.fx.results()["privileges"].state, State.WARNING)
+
+    def test_summary_carries_privileges_reason_and_details(self):
+        self.fx.write("/etc/group", "netdev:x:108:void\nusers:x:100:void\n")
+        report = build_report(checks.run_all(self.fx.env()), NOW)
+        line = summary_line(report)
+        self.assertNotIn("\n", line)
+        self.assertIn("privileges=warning", line)
+        self.assertIn("privileges_why=", line)
+        self.assertIn("users", line.split("privileges_why=")[1])
+        self.assertTrue(any(d.startswith("void-status-detail: privileges=warning")
+                            for d in detail_lines(report)))
 
     def test_session_password_states(self):
         self.assertEqual(self.fx.results()["session_password"].state, State.PROTECTED)

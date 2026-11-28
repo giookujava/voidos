@@ -11,6 +11,7 @@ import argparse
 import datetime as _dt
 import json
 import os
+import re
 import sys
 import tempfile
 from typing import Dict, List
@@ -78,15 +79,24 @@ def write_atomic(path: str, report: Dict[str, object]) -> None:
 def summary_line(report: Dict[str, object]) -> str:
     parts = [f"overall={report['overall']}"]
     parts += [f"{c['id']}={c['state']}" for c in report["checks"]]  # type: ignore[index]
-    line = "void-status: " + " ".join(parts)
-    # Reasons for everything that is not protected/info, one line each, so the
-    # journal (and the VM tests) show WHY a check is not protected.
+    # Short machine-readable reason for privileges problems, on the summary line
+    # itself (the only line guaranteed to reach the VM tests' serial log).
+    for c in report["checks"]:  # type: ignore[union-attr]
+        if c["id"] == "privileges" and c["state"] in ("warning", "failed"):
+            why = ";".join(str(d) for d in c.get("details", []))
+            parts.append("privileges_why=" + re.sub(r"[^A-Za-z0-9_.,;:/=-]+", "_", why)[:160])
+    return "void-status: " + " ".join(parts)
+
+
+def detail_lines(report: Dict[str, object]) -> List[str]:
+    """Reasons for everything that is not protected/info, one line each."""
+    out = []
     for c in report["checks"]:  # type: ignore[union-attr]
         if c["state"] in ("warning", "failed", "unverified"):
             details = "; ".join(str(d) for d in c.get("details", []))[:300]
-            line += f"\nvoid-status-detail: {c['id']}={c['state']}: {c['summary']}" + \
-                (f" [{details}]" if details else "")
-    return line
+            out.append(f"void-status-detail: {c['id']}={c['state']}: {c['summary']}" +
+                       (f" [{details}]" if details else ""))
+    return out
 
 
 def render_text(report: Dict[str, object]) -> str:
@@ -134,6 +144,8 @@ def main(argv=None) -> int:
         write_atomic(args.write, report)
     if args.summary:
         print(summary_line(report), flush=True)
+        for detail in detail_lines(report):  # one write per line
+            print(detail, flush=True)
     if args.json:
         print(json.dumps(report, indent=2))
     elif not args.summary:
