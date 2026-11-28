@@ -286,6 +286,14 @@ class VoidStatusTests(unittest.TestCase):
         self.fx.write("/usr/bin/sudo", "")
         self.assertEqual(self.fx.results()["privileges"].state, State.FAILED)
 
+    def test_pkexec_only_counts_when_setuid(self):
+        self.fx.write("/usr/bin/pkexec", "")
+        path = os.path.join(self.fx.root, "usr/bin/pkexec")
+        os.chmod(path, 0o755)
+        self.assertEqual(self.fx.results()["privileges"].state, State.PROTECTED)
+        os.chmod(path, 0o4755)
+        self.assertEqual(self.fx.results()["privileges"].state, State.WARNING)
+
     def test_privileged_group_is_failed(self):
         self.fx.write("/etc/group", "root:x:0:\nnetdev:x:108:void\nsudo:x:27:void\n")
         self.assertEqual(self.fx.results()["privileges"].state, State.FAILED)

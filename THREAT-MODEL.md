@@ -96,6 +96,7 @@ Status: **Implemented** (in the build, verified only after the VM tests pass),
 | T32 | Background processes of the user access camera / microphone / removable media | A3 | No `audio`/`video`/`plugdev` membership; device ACLs only for the active session (logind) | Implemented on `phase2/security` |
 | T33 | Known, fixed CVEs shipped in the image | A3, A7 | Build-time scan against the Debian Security Tracker; report shipped with each ISO | Implemented on `phase2/security` |
 | T34 | Kernel LPE through unprivileged user namespaces | A3 | None yet (Firefox sandbox needs them) | **Not mitigated** — see docs/security-review-2026-11.md SR-08 |
+| T35 | The UEFI firmware's own network stack (network boot / PXE) sends packets — observed: IPv6 — with the **hardware MAC** before VOID OS starts | A1 | Outside the OS's control. User guidance: disable network boot / PXE in the firmware settings. VM firmware test separates pre-OS frames from OS frames | **Not mitigated by the OS** (observed in OVMF, 2026-11-28) |
 
 ## 5. Assumptions
 
