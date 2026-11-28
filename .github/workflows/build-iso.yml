@@ -128,7 +128,7 @@ jobs:
           echo "::notice title=ISO SHA-256 (verified after artifact transfer)::$(sha256sum ./*.iso)"
       - name: Install QEMU
         run: |
-          sudo apt-get update && sudo apt-get install -y --no-install-recommends qemu-system-x86 xorriso ovmf cryptsetup-bin parted e2fsprogs python3
+          sudo apt-get update && sudo apt-get install -y --no-install-recommends qemu-system-x86 xorriso ovmf cryptsetup-bin parted e2fsprogs python3 tesseract-ocr
           # Use KVM when the runner exposes it
           if [ -e /dev/kvm ]; then sudo chmod 666 /dev/kvm; fi
       - name: Network failure test (offline boot must not claim protection)
@@ -142,6 +142,17 @@ jobs:
       - name: Encrypted Persistent Storage test (LUKS2, passphrase at boot)
         if: always()
         run: sudo sh tests/vm/persistence-test.sh "$(ls releases/*/*.iso | head -n 1)"
+      - name: GUI test (GNOME desktop, session password dialog, lock screen, Tor Browser)
+        if: always()
+        run: python3 -I tests/vm/gui-test.py "$(ls releases/*/*.iso | head -n 1)" gui-screenshots "$PWD"
+      - name: Upload GUI screenshots
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: gui-screenshots
+          path: gui-screenshots/
+          retention-days: 7
+          if-no-files-found: ignore
       # Real firmware + boot loader chain, checked from outside via pcap.
       # A missing firmware file makes the step fail (exit 77), never pass.
       - name: Firmware boot test — BIOS (SeaBIOS -> GRUB)
