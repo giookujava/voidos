@@ -63,11 +63,20 @@ jobs:
           echo "::notice title=ISO SHA-256 (built)::$(sha256sum "$iso") - $(stat -c %s "$iso") bytes"
       - name: Publish the end of the build log as an annotation
         if: failure()
+        shell: bash
         run: |
-          # Annotations are readable without signing in, unlike job logs.
-          tail -n 80 build-output.log | sed -e 's/\x1b\[[0-9;]*m//g' -e 's/\r//g' -e 's/%/%25/g' \
-            | awk 'BEGIN{ORS="%0A"} {print}' > tail.txt
-          echo "::error title=build output (last 80 lines)::$(cat tail.txt)"
+          # Annotations are readable without signing in, unlike job logs, but
+          # long messages are truncated: drop progress noise, keep lines short
+          # and split the output into three small annotations.
+          clean() {
+            sed -e 's/\x1b\[[0-9;]*m//g' -e 's/\r/\n/g' build-output.log \
+              | grep -vE '^\(Reading database|^(Get|Hit|Ign):[0-9]+ |^(Preparing to unpack|Unpacking|Setting up|Selecting previously unselected|Processing triggers) ' \
+              | cut -c1-180
+          }
+          enc() { sed -e 's/%/%25/g' | awk 'BEGIN{ORS="%0A"} {print}'; }
+          echo "::error title=live-build stages (last 15)::$(clean | grep -E '^\[?[0-9: -]*\]? ?P: |^P: |==> ' | tail -n 15 | enc)"
+          echo "::error title=error lines (last 15)::$(clean | grep -E '^E: |^W: |[Ee]rror|ERROR|FAILED|[Ff]ailed|not found|Unable to' | tail -n 15 | enc)"
+          echo "::error title=build output (last 20 lines)::$(clean | tail -n 20 | enc)"
       - name: Upload ISO, SBOM and checksums
         if: success()
         uses: actions/upload-artifact@v4
