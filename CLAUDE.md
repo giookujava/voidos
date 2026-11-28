@@ -27,6 +27,9 @@ Status: **EXPERIMENTAL, not audited.** Repository: github.com/giookujava/voidos
 * Do not cancel running builds without need (every push to a branch cancels that
   branch's running run — `concurrency: cancel-in-progress`).
 * Never hide failed tests; record real results in TESTING.md / PROGRESS.md.
+* 2026-11-28 15:57 UTC: GitHub blocked Actions for the owner ("owner invocation blocked"):
+  runs cancelled, new pushes create no runs. Only the owner can resolve it. Ready to run
+  once restored: phase2 `39bba20`, phase3 `edf49e7`, phase3/preview `8bddde8` (Design Preview).
 
 ## Agreed design (Phase 3) — "Obsidian & Silver"
 
