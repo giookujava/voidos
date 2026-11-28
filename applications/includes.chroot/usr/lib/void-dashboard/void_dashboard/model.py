@@ -29,7 +29,8 @@ LABELS = {
 SECTIONS = [
     ("Connection", ["network", "tor", "firewall", "dns", "ipv6", "mac"]),
     ("Data", ["encryption", "live", "persistence", "swap"]),
-    ("System", ["apparmor", "integrity", "kernel", "updates", "tor_browser"]),
+    ("System", ["privileges", "session_password", "apparmor", "integrity", "kernel",
+                "updates", "tor_browser"]),
 ]
 
 

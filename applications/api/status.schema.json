@@ -20,7 +20,7 @@
             "type": "string",
             "enum": ["firewall", "tor", "dns", "ipv6", "swap", "persistence", "encryption",
                      "live", "apparmor", "integrity", "kernel", "mac", "network",
-                     "updates", "tor_browser"]
+                     "updates", "tor_browser", "privileges", "session_password"]
           },
           "title": {"type": "string"},
           "state": {"$ref": "#/$defs/state"},

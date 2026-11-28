@@ -76,6 +76,7 @@ class DashboardModelTests(unittest.TestCase):
     def test_all_dashboard_items_are_present(self):
         ids = {r.id for _, rows in model.build_model(report(), NOW).sections for r in rows}
         for required in ("network", "tor", "firewall", "dns", "encryption", "apparmor",
+                         "privileges", "session_password",
                          "integrity", "live", "persistence", "updates"):
             self.assertIn(required, ids)
 

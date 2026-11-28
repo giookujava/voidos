@@ -35,7 +35,7 @@ Rules:
 
 | App | Purpose | Data / API | Status |
 | --- | --- | --- | --- |
-| **Privacy Dashboard** (`org.voidos.PrivacyDashboard`) | Network, Tor, firewall, DNS, encryption, isolation, integrity, live session, persistence, last update, warnings | status.json (read-only) | **Prototype implemented** (`applications/…/void-dashboard`), model unit-tested; GTK UI not yet run |
+| **Privacy Dashboard** (`org.voidos.PrivacyDashboard`) | Network, Tor, firewall, DNS, encryption, isolation, integrity, live session, persistence, last update, **least privilege, session password**, warnings | status.json (read-only) | **Prototype implemented** (`applications/…/void-dashboard`), model unit-tested; GTK UI not yet run |
 | Top-bar indicator | Dot + label, menu with all checks | status.json | Implemented on `phase3/design` |
 | **Security Center** | Explains each warning and what the user can do; links to docs; AppArmor/kernel details | status.json, `/usr/share/doc/void-os` | Specified |
 | **Network** | Wi-Fi/Ethernet via GNOME Settings; VOID part: Tor bootstrap progress, **bridges** (obfs4/Snowflake), "connection is not protected" banner when Tor is not ready | status.json; Helper1.SetBridges | Specified |
