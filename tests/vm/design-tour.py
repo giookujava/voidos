@@ -20,7 +20,7 @@ and a GitHub annotation. Exit status 1 if any check fails.
   03-overview   04-app-grid          05-settings-about  06-settings-privacy
   07-lock-screen  08-unlock-prompt   09-tor-browser
 
-Usage: design-tour.py <iso> <outdir> <repo>
+Usage: design-tour.py <iso> <outdir> <repo> [--overlay <design-overlay.img>]
 Requires: qemu, xorriso, tesseract, python3-pil.
 """
 
@@ -228,6 +228,11 @@ class Tour(gui.GuiTest):
 
 
 def main(argv):
+    overlay = None
+    if "--overlay" in argv:
+        i = argv.index("--overlay")
+        overlay = argv[i + 1]
+        argv = argv[:i] + argv[i + 2:]
     if len(argv) != 4:
         print(__doc__, file=sys.stderr)
         return 2
@@ -241,6 +246,11 @@ def main(argv):
     except Exception as exc:
         pre.append((False, "boot menu captured", repr(exc)))
     tour = Tour(iso, outdir, repo)
+    if overlay:
+        # Design Preview: overlay the branch's design files on a prebuilt ISO
+        # through live-boot persistence (union). Visual preview only.
+        tour.extra_qemu_args = ["-drive", f"file={overlay},format=raw,if=virtio"]
+        tour.extra_cmdline = ["persistence"]
     tour.results.extend(pre)
     for ok, name, ev in pre:
         print(f"{'PASS  ' if ok else 'FAILED'}  {name} — {ev}", flush=True)

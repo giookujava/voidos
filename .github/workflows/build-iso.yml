@@ -12,7 +12,8 @@ on:
   push:
     # Every branch gets the full pipeline (checks, ISO, VM regression tests),
     # so a branch is verified before it is merged into main.
-    branches: ["**"]
+    # phase3/preview runs only the design-preview workflow.
+    branches: ["**", "!phase3/preview"]
     tags: ["v*"]
     paths-ignore:
       - "**.md"
@@ -164,23 +165,3 @@ jobs:
       - name: Firmware boot test — UEFI Secure Boot (OVMF + MS keys -> shim -> GRUB)
         if: always()
         run: sh tests/vm/firmware-boot.sh "$(ls releases/*/*.iso | head -n 1)" uefi-sb
-      # Design review: real screenshots of the running system (not a test).
-      - name: Design tour (real screenshots from the VM)
-        if: always()
-        run: python3 -I tests/vm/design-tour.py "$(ls releases/*/*.iso | head -n 1)" design-raw "$PWD"
-      - name: Privacy gate (OCR) before storing screenshots
-        if: always()
-        shell: bash
-        run: |
-          [ -d design-raw ] || { echo "no screenshots"; exit 0; }
-          python3 -I tests/vm/screenshot-privacy-gate.py design-raw design-screenshots voidgui2468test notthepassword1 | tee gate.txt
-          cp gate.txt design-screenshots/PRIVACY-GATE.txt
-          if grep -q "^WITHHELD" gate.txt; then echo "::warning title=Screenshots withheld by the privacy gate::$(grep "^WITHHELD" gate.txt | tr "\n" ";")"; fi
-      - name: Upload design screenshots
-        if: always()
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
-        with:
-          name: design-screenshots
-          path: design-screenshots/
-          retention-days: 14
-          if-no-files-found: ignore

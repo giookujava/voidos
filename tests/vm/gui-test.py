@@ -108,6 +108,9 @@ class GuiTest:
         # virtio-gpu: QEMU screendump reads the real scanout (std VGA returned
         # stale frames while GNOME page-flipped — identical screenshots).
         self.display_args = ["-device", "virtio-vga,xres=1600,yres=900", "-vga", "none"]
+        # Design Preview: extra disk (design overlay) and boot options.
+        self.extra_qemu_args = []
+        self.extra_cmdline = []
         os.makedirs(outdir, exist_ok=True)
 
     # --- VM ---------------------------------------------------------------------
@@ -127,6 +130,7 @@ class GuiTest:
                 if line and line != "quiet":
                     cmdline.append(line)
         cmdline += ["console=ttyS0,115200", "systemd.journald.forward_to_console=1"]
+        cmdline += self.extra_cmdline
         accel = ["-enable-kvm", "-cpu", "host"] if os.access("/dev/kvm", os.W_OK) else []
         self.qemu = subprocess.Popen(
             ["qemu-system-x86_64", *accel, "-m", "4096", "-smp", "2",
@@ -134,6 +138,7 @@ class GuiTest:
              "-cdrom", self.iso, "-kernel", f"{self.work}/vmlinuz",
              "-initrd", f"{self.work}/initrd.img", "-append", " ".join(cmdline),
              "-nic", "user,model=virtio-net-pci", "-device", "virtio-tablet-pci",
+             *self.extra_qemu_args,
              "-serial", f"file:{self.serial}",
              "-qmp", f"unix:{self.work}/qmp.sock,server=on,wait=off"])
         self.qmp = QMP(f"{self.work}/qmp.sock")

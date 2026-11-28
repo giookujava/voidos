@@ -1,0 +1,75 @@
+name: design-preview
+
+# VISUAL PREVIEW ONLY — not a security test and not a release build.
+#
+# Boots the newest already-built ISO (artifact "void-os-iso", SHA-256
+# verified) with this branch's design files overlaid through live-boot
+# persistence (unencrypted, test-only), runs the checked design tour and
+# stores the screenshots as an artifact. No ISO rebuild, so design changes
+# are visible in minutes. The full security pipeline (build-iso.yml) runs
+# independently and is the only basis for merging into main.
+#
+# Changes that need new Debian packages (fonts, extensions, ...) or GRUB
+# theme changes appear only after the next full ISO build.
+
+on:
+  workflow_dispatch:
+  push:
+    branches: ["phase3/**"]
+    paths:
+      - "desktop/**"
+      - "branding/**"
+      - "scripts/render-design-assets.sh"
+      - "tests/vm/design-tour.py"
+      - "tests/vm/gui-test.py"
+      - "tests/vm/make-design-overlay.sh"
+      - "tests/vm/fetch-prebuilt-iso.sh"
+      - "tests/vm/screenshot-privacy-gate.py"
+      - ".github/workflows/design-preview.yml"
+
+permissions:
+  contents: read
+  actions: read   # download the prebuilt ISO artifact; no write access
+
+# Separate group: a design push never cancels the security pipeline.
+concurrency:
+  group: design-preview-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  preview:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - name: Install tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends qemu-system-x86 xorriso tesseract-ocr \
+            python3 python3-pil librsvg2-bin dconf-cli e2fsprogs
+          if [ -e /dev/kvm ]; then sudo chmod 666 /dev/kvm; fi
+      - name: Fetch the newest prebuilt ISO (no rebuild)
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: sh tests/vm/fetch-prebuilt-iso.sh base-iso
+      - name: Build the design overlay from this branch
+        run: sudo sh tests/vm/make-design-overlay.sh design-overlay.img
+      - name: Design tour (real screenshots, checked)
+        run: python3 -I tests/vm/design-tour.py "$(cat base-iso/ISO_PATH)" design-raw "$PWD" --overlay design-overlay.img
+      - name: Privacy gate (OCR) before storing screenshots
+        if: always()
+        shell: bash
+        run: |
+          [ -d design-raw ] || { echo "no screenshots"; exit 0; }
+          python3 -I tests/vm/screenshot-privacy-gate.py design-raw design-screenshots voidgui2468test notthepassword1 | tee gate.txt
+          cp gate.txt design-screenshots/PRIVACY-GATE.txt
+          [ -f design-raw/results.txt ] && cp design-raw/results.txt design-screenshots/
+          if grep -q "^WITHHELD" gate.txt; then echo "::warning title=Screenshots withheld by the privacy gate::$(grep "^WITHHELD" gate.txt | tr "\n" ";")"; fi
+      - name: Upload design preview screenshots
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: design-preview-screenshots
+          path: design-screenshots/
+          retention-days: 14
+          if-no-files-found: ignore
