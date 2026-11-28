@@ -1,0 +1,18 @@
+[Unit]
+Description=VOID OS: replace the default live password with a one-time token
+Documentation=file:///usr/share/doc/void-os/SECURITY.md
+# live-config creates the session user; the display manager must not start
+# before the default password is gone.
+After=live-config.service systemd-user-sessions.service
+Before=display-manager.service gdm.service
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStart=/usr/lib/void/void-session-token
+NoNewPrivileges=yes
+PrivateNetwork=yes
+ProtectHome=yes
+
+[Install]
+WantedBy=multi-user.target

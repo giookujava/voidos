@@ -9,6 +9,7 @@ systemctl enable void-resolv.service
 systemctl enable tor.service
 systemctl enable NetworkManager.service
 
-# /etc/resolv.conf is generated at boot; make sure no stale resolver from the
-# build host is shipped in the image.
-rm -f /etc/resolv.conf
+# /etc/resolv.conf is NOT touched here: live-build still needs it for the
+# final `apt-get update` and resets it itself (chroot_resolv remove). At boot
+# void-resolv.service always rewrites it to Tor's DNSPort, before
+# NetworkManager or Tor start.

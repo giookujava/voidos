@@ -117,9 +117,10 @@ iso=$(ls "${WORK}"/*.iso | head -n 1)
 [ -f "${iso}" ] || die "no ISO produced"
 
 log "Post-build verification"
-# 1. No unsubstituted bootloader placeholders.
-if grep -rqE '@[A-Z_]+@' "${WORK}/binary/boot/grub/grub.cfg"; then
-	grep -nE '@[A-Z_]+@' "${WORK}/binary/boot/grub/grub.cfg" >&2
+# 1. No unsubstituted bootloader placeholders (comment lines are ignored).
+leftover=$(grep -nE '@[A-Z_]+@' "${WORK}/binary/boot/grub/grub.cfg" | grep -vE '^[0-9]+:[[:space:]]*#' || true)
+if [ -n "${leftover}" ]; then
+	printf '%s\n' "${leftover}" >&2
 	die "unsubstituted placeholders in grub.cfg"
 fi
 # 2. Things that must never be in the image.
@@ -128,6 +129,31 @@ for forbidden in sudo openssh-server avahi-daemon cups; do
 		die "forbidden package in image: ${forbidden}"
 	fi
 done
+# 3. Things that must be in the image (security fixes SR-01, SR-06).
+for required in intel-microcode amd64-microcode zenity nftables tor apparmor cryptsetup-initramfs; do
+	chroot "${WORK}/chroot" dpkg-query -W -f='${Status}' "${required}" 2>/dev/null | grep -q 'install ok installed' ||
+		die "required package missing from image: ${required}"
+done
+for unit in nftables.service tor.service void-resolv.service void-session-token.service void-status.timer apparmor.service; do
+	chroot "${WORK}/chroot" systemctl is-enabled "${unit}" >/dev/null 2>&1 ||
+		die "unit not enabled in image: ${unit}"
+done
+# 4. Tor Browser must be able to load all its libraries (catches missing
+#    runtime dependencies, which --apt-recommends false makes likely).
+if [ -d "${WORK}/chroot/opt/tor-browser/Browser" ]; then
+	missing=$(chroot "${WORK}/chroot" sh -c '
+		cd /opt/tor-browser/Browser || exit 1
+		for f in firefox.real firefox libxul.so; do
+			[ -f "$f" ] || continue
+			head -c 4 "$f" | grep -q "ELF" || continue
+			LD_LIBRARY_PATH=/opt/tor-browser/Browser ldd "$f"
+		done' 2>&1 | grep 'not found' | sort -u || true)
+	if [ -n "${missing}" ]; then
+		printf '%s\n' "${missing}" >&2
+		die "Tor Browser has unresolved shared libraries (add the Debian packages that provide them)"
+	fi
+	echo "Tor Browser: all shared libraries resolve"
+fi
 
 # --------------------------------------------------------------------------- artefacts
 name="void-os-${VOID_VERSION}-amd64"
@@ -138,6 +164,23 @@ cp "${WORK}"/chroot.packages.live "${dest}/${name}.packages" 2>/dev/null || true
 python3 -I "${REPO}/scripts/generate-sbom.py" "${WORK}/chroot/var/lib/dpkg/status" \
 	"${WORK}/config/includes.chroot/etc/void-release" "${dest}/${name}.cdx.json" \
 	"${CACHE}/tor-browser/tor-browser.meta"
+log "Dependency vulnerability scan (Debian Security Tracker)"
+tracker="${CACHE}/debian-security-tracker.json"
+if curl --proto '=https' --tlsv1.2 -fsSL --retry 3 -o "${tracker}" \
+	https://security-tracker.debian.org/tracker/data/json; then
+	if python3 -I "${REPO}/scripts/check-vulnerabilities.py" "${WORK}/chroot/var/lib/dpkg/status" \
+		"${tracker}" "${VOID_DEBIAN_SUITE}" "${dest}/${name}.vulnerabilities.md"; then
+		:
+	else
+		# Not fatal for experimental builds, but a release requires zero
+		# "fix available but not in the image" entries (SECURITY.md).
+		echo "build.sh: WARNING: security fixes exist that are not in this image; see ${name}.vulnerabilities.md" >&2
+	fi
+else
+	echo "build.sh: WARNING: could not download the Debian Security Tracker data; vulnerability scan NOT performed" >&2
+	echo "Vulnerability scan not performed: tracker data unavailable at build time." > "${dest}/${name}.vulnerabilities.md"
+fi
+
 (cd "${dest}" && sha256sum "${name}.iso" "${name}.cdx.json" > SHA256SUMS)
 cp "${WORK}/config/includes.chroot/etc/void-release" "${dest}/void-release"
 

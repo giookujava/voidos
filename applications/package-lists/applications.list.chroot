@@ -12,3 +12,12 @@ gnome-text-editor
 evince
 gnome-calculator
 gnome-system-monitor
+
+# First-login session password dialog (SR-01)
+zenity
+
+# Tor Browser runtime libraries (verified by build.sh: ldd must resolve all)
+libgtk-3-0t64
+libasound2t64
+libdbus-glib-1-2
+libx11-xcb1

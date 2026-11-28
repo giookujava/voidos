@@ -1,0 +1,268 @@
+#!/usr/bin/python3 -I
+"""GNOME GUI test for VOID OS in an isolated QEMU VM.
+
+Drives the real desktop through QMP (screendump + send-key) and reads the
+screen with tesseract OCR. Steps:
+
+  1. GNOME Shell starts (journal on the serial console)
+  2. the first-login session-password dialog appears (SR-01)
+  3. a password is typed into the dialog; void-status must then report
+     session_password=protected (token consumed, default password gone)
+  4. Super+L locks the screen; the unlock prompt asks for a password;
+     a wrong password does not unlock; the session password does
+  5. Tor Browser is started from the Activities search and its window shows up
+
+Each step is PASS / FAILED with the evidence used. OCR is heuristic: a
+FAILED step means "not observed", and the screenshots in <outdir> show what
+the screen looked like. Nothing here is treated as proof beyond what it
+observed.
+
+Usage: gui-test.py <iso> <outdir> <repo>
+Requires: qemu-system-x86_64, xorriso, tesseract (tesseract-ocr).
+"""
+
+from __future__ import annotations
+
+import json
+import os
+import re
+import socket
+import subprocess
+import sys
+import tempfile
+import time
+
+PASSWORD = "voidgui2468test"   # throw-away VM-only test value
+WRONG = "notthepassword1"
+
+
+class QMP:
+    def __init__(self, path: str, timeout: float = 120):
+        deadline = time.monotonic() + timeout
+        while True:
+            try:
+                self.sock = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
+                self.sock.connect(path)
+                break
+            except OSError:
+                if time.monotonic() > deadline:
+                    raise
+                time.sleep(0.5)
+        self.file = self.sock.makefile("rwb")
+        self._read()  # greeting
+        self.cmd("qmp_capabilities")
+
+    def _read(self):
+        while True:
+            line = self.file.readline()
+            if not line:
+                raise RuntimeError("QMP connection closed")
+            msg = json.loads(line)
+            if "event" not in msg:
+                return msg
+
+    def cmd(self, name, **args):
+        self.file.write(json.dumps({"execute": name, "arguments": args}).encode() + b"\n")
+        self.file.flush()
+        reply = self._read()
+        if "error" in reply:
+            raise RuntimeError(f"QMP {name}: {reply['error']}")
+        return reply.get("return")
+
+    def keys(self, *qcodes, hold_ms: int = 80):
+        self.cmd("send-key", keys=[{"type": "qcode", "data": k} for k in qcodes], **{"hold-time": hold_ms})
+        time.sleep(0.12)
+
+    def type(self, text: str):
+        for ch in text:
+            if ch.isalnum():
+                self.keys(ch.lower()) if not ch.isupper() else self.keys("shift", ch.lower())
+            elif ch == " ":
+                self.keys("spc")
+            else:
+                raise ValueError(f"cannot type {ch!r}")
+
+
+class GuiTest:
+    def __init__(self, iso: str, outdir: str, repo: str):
+        self.iso, self.outdir, self.repo = iso, outdir, repo
+        self.work = tempfile.mkdtemp()
+        self.serial = os.path.join(self.work, "serial.log")
+        self.results = []
+        self.shot_n = 0
+        os.makedirs(outdir, exist_ok=True)
+
+    # --- VM ---------------------------------------------------------------------
+    def boot(self):
+        listing = subprocess.run(["xorriso", "-indev", self.iso, "-find", "/live", "-type", "f"],
+                                 capture_output=True, text=True).stdout.replace("'", "").split()
+        kernel = next(p for p in listing if p.startswith("/live/vmlinuz"))
+        initrd = next(p for p in listing if p.startswith("/live/initrd"))
+        subprocess.run(["xorriso", "-osirrox", "on", "-indev", self.iso,
+                        "-extract", kernel, f"{self.work}/vmlinuz",
+                        "-extract", initrd, f"{self.work}/initrd.img"],
+                       check=True, capture_output=True)
+        cmdline = []
+        with open(os.path.join(self.repo, "kernel", "cmdline.conf"), encoding="utf-8") as fh:
+            for line in fh:
+                line = line.split("#", 1)[0].strip()
+                if line and line != "quiet":
+                    cmdline.append(line)
+        cmdline += ["console=ttyS0,115200", "systemd.journald.forward_to_console=1"]
+        accel = ["-enable-kvm", "-cpu", "host"] if os.access("/dev/kvm", os.W_OK) else []
+        self.qemu = subprocess.Popen(
+            ["qemu-system-x86_64", *accel, "-m", "4096", "-smp", "2",
+             "-display", "none", "-vga", "std",
+             "-cdrom", self.iso, "-kernel", f"{self.work}/vmlinuz",
+             "-initrd", f"{self.work}/initrd.img", "-append", " ".join(cmdline),
+             "-nic", "user,model=virtio-net-pci",
+             "-serial", f"file:{self.serial}",
+             "-qmp", f"unix:{self.work}/qmp.sock,server=on,wait=off"])
+        self.qmp = QMP(f"{self.work}/qmp.sock")
+
+    def stop(self):
+        try:
+            self.qmp.cmd("quit")
+        except Exception:
+            pass
+        try:
+            self.qemu.wait(timeout=20)
+        except Exception:
+            self.qemu.kill()
+
+    # --- evidence ---------------------------------------------------------------
+    def serial_text(self) -> str:
+        try:
+            with open(self.serial, "rb") as fh:
+                return fh.read().decode("utf-8", "replace")
+        except OSError:
+            return ""
+
+    def wait_serial(self, pattern: str, timeout: float) -> bool:
+        deadline = time.monotonic() + timeout
+        while time.monotonic() < deadline:
+            if re.search(pattern, self.serial_text()):
+                return True
+            time.sleep(5)
+        return False
+
+    def last_summary(self) -> str:
+        found = re.findall(r"void-status: overall=[^\r\n]*", self.serial_text())
+        return found[-1] if found else ""
+
+    def screen(self, label: str) -> str:
+        self.shot_n += 1
+        path = os.path.join(self.outdir, f"{self.shot_n:02d}-{label}.png")
+        self.qmp.cmd("screendump", filename=path, format="png")
+        time.sleep(0.5)
+        out = subprocess.run(["tesseract", path, "stdout", "--psm", "11"],
+                             capture_output=True, text=True).stdout
+        with open(path[:-4] + ".txt", "w", encoding="utf-8") as fh:
+            fh.write(out)
+        return out
+
+    def wait_screen(self, pattern: str, label: str, timeout: float) -> str:
+        deadline = time.monotonic() + timeout
+        text = ""
+        while time.monotonic() < deadline:
+            text = self.screen(label)
+            if re.search(pattern, text, re.I):
+                return text
+            time.sleep(8)
+        return ""
+
+    def record(self, ok: bool, name: str, evidence: str):
+        self.results.append((ok, name, evidence))
+        print(f"{'PASS  ' if ok else 'FAILED'}  {name} — {evidence}", flush=True)
+
+    # --- steps --------------------------------------------------------------------
+    def run(self) -> int:
+        self.boot()
+        try:
+            ok = self.wait_serial(r"GNOME Shell started", 900)
+            self.record(ok, "GNOME desktop starts", "journal: 'GNOME Shell started'" if ok
+                        else "no 'GNOME Shell started' within 900 s")
+            if not ok:
+                self.screen("no-desktop")
+                return self.finish()
+
+            text = self.wait_screen(r"session password|choose a password", "password-dialog", 180)
+            self.record(bool(text), "SR-01 session-password dialog shown at login",
+                        "OCR found the dialog text" if text else "dialog text not seen on screen")
+            if text:
+                self.qmp.type(PASSWORD)
+                self.qmp.keys("tab")
+                self.qmp.type(PASSWORD)
+                self.qmp.keys("ret")
+                time.sleep(5)
+                self.screen("after-password")
+                ok = self.wait_serial(r"void-status: overall=[^\r\n]*session_password=protected", 200)
+                self.record(ok, "SR-01 session password set (token consumed)",
+                            "void-status: session_password=protected" if ok
+                            else f"last summary: {self.last_summary() or 'none'}")
+
+            # Screen lock
+            self.qmp.keys("meta_l", "l")
+            time.sleep(6)
+            self.screen("locked")
+            self.qmp.keys("spc")
+            time.sleep(4)
+            prompt = self.wait_screen(r"password", "unlock-prompt", 40)
+            self.record(bool(prompt), "screen lock shows a password prompt",
+                        "OCR found 'Password' on the lock screen" if prompt else "no password prompt seen")
+            if prompt:
+                self.qmp.type(WRONG)
+                self.qmp.keys("ret")
+                time.sleep(6)
+                still = self.wait_screen(r"password|sorry|try again", "after-wrong-password", 20)
+                self.record(bool(still), "wrong password does not unlock",
+                            "lock screen still shown" if still else "lock screen no longer visible")
+                self.qmp.type(PASSWORD)
+                self.qmp.keys("ret")
+                time.sleep(8)
+                after = self.screen("after-correct-password")
+                unlocked = not re.search(r"\bpassword\b", after, re.I)
+                self.record(unlocked, "session password unlocks the screen",
+                            "password prompt gone" if unlocked else "password prompt still visible")
+
+            # Tor Browser
+            self.qmp.keys("meta_l")
+            time.sleep(3)
+            self.qmp.type("tor browser")
+            time.sleep(3)
+            self.screen("search")
+            self.qmp.keys("ret")
+            time.sleep(45)
+            text = self.wait_screen(r"tor browser|explore|privately|onion", "tor-browser", 240)
+            self.record(bool(text), "Tor Browser window opens",
+                        "OCR found Tor Browser text after launch" if text else "no Tor Browser window seen")
+            not_avail = "Tor Browser is not available" in self.serial_text()
+            if not_avail:
+                self.record(False, "Tor Browser bundled", "launcher reported it is not available")
+            return self.finish()
+        finally:
+            self.stop()
+
+    def finish(self) -> int:
+        summary = self.last_summary()
+        lines = [f"{'PASS' if ok else 'FAILED'}: {name} ({ev})" for ok, name, ev in self.results]
+        if summary:
+            lines.append(summary)
+        with open(os.path.join(self.outdir, "results.txt"), "w", encoding="utf-8") as fh:
+            fh.write("\n".join(lines) + "\n")
+        if os.environ.get("GITHUB_ACTIONS") == "true":
+            level = "notice" if all(ok for ok, _, _ in self.results) else "error"
+            msg = "%0A".join(l.replace("%", "%25")[:200] for l in lines)
+            print(f"::{level} title=GUI test (GNOME, session password, lock screen, Tor Browser)::{msg}")
+        return 0 if self.results and all(ok for ok, _, _ in self.results) else 1
+
+
+def main(argv):
+    if len(argv) != 4:
+        print(__doc__, file=sys.stderr)
+        return 2
+    return GuiTest(argv[1], argv[2], argv[3]).run()
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv))
