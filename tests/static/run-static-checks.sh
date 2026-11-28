@@ -10,7 +10,12 @@ cd "${REPO}"
 
 pass=0; fail=0; skip=0
 ok()   { pass=$((pass + 1)); printf 'PASS    %s\n' "$1"; }
-bad()  { fail=$((fail + 1)); printf 'FAILED  %s\n' "$1"; }
+bad()  {
+	fail=$((fail + 1)); printf 'FAILED  %s\n' "$1"
+	# In GitHub Actions also emit an annotation (visible without log access).
+	[ "${GITHUB_ACTIONS:-}" = "true" ] && printf '::error title=static check::%s\n' "$1"
+	return 0
+}
 skip() { skip=$((skip + 1)); printf 'SKIPPED %s (%s)\n' "$1" "$2"; }
 
 # All POSIX shell scripts in the repository (by shebang).
@@ -25,8 +30,19 @@ done
 
 # 2. ShellCheck
 if command -v shellcheck >/dev/null 2>&1; then
+	sc_out=$(mktemp)
 	# shellcheck disable=SC2086
-	if shellcheck -s sh -S warning ${shell_files}; then ok "shellcheck"; else bad "shellcheck"; fi
+	if shellcheck -s sh -S warning -f gcc ${shell_files} > "${sc_out}"; then
+		ok "shellcheck"
+	else
+		cat "${sc_out}"
+		if [ "${GITHUB_ACTIONS:-}" = "true" ]; then
+			# file:line:col: level: message [SCxxxx] -> GitHub annotation
+			sed -E 's#^\./([^:]+):([0-9]+):([0-9]+): [a-z]+: (.*)$#::error file=\1,line=\2,col=\3,title=shellcheck::\4#' "${sc_out}"
+		fi
+		bad "shellcheck ($(wc -l < "${sc_out}") finding(s))"
+	fi
+	rm -f "${sc_out}"
 else
 	skip "shellcheck" "shellcheck not installed"
 fi
@@ -103,11 +119,13 @@ crlf=$(grep -rlI "$(printf '\r')" config kernel security network storage desktop
 if [ -n "${crlf}" ]; then bad "CRLF line endings: ${crlf}"; else ok "LF line endings"; fi
 
 # 9. Every live-build hook has a shebang and 'set -e'
-for h in $(find . -path ./build/work -prune -o -name '*.hook.chroot' -print); do
-	head -n 1 "${h}" | grep -q '^#!/bin/sh' || bad "hook without /bin/sh shebang: ${h}"
-	grep -q '^set -e' "${h}" || bad "hook without set -e: ${h}"
+hooks_ok=1
+for h in */hooks/normal/*.hook.chroot; do
+	[ -f "${h}" ] || continue
+	head -n 1 "${h}" | grep -q '^#!/bin/sh' || { bad "hook without /bin/sh shebang: ${h}"; hooks_ok=0; }
+	grep -q '^set -e' "${h}" || { bad "hook without set -e: ${h}"; hooks_ok=0; }
 done
-ok "hook conventions"
+[ "${hooks_ok}" -eq 1 ] && ok "hook conventions"
 
 # 10. The amnesic default boot entry must not enable persistence
 first_entry=$(awk '/^menuentry/{n++} n==1' config/live-build/bootloaders/grub-pc/grub.cfg)

@@ -10,7 +10,17 @@ name: build-iso
 on:
   workflow_dispatch:
   push:
+    branches: [main]
     tags: ["v*"]
+    paths-ignore:
+      - "**.md"
+      - "docs/**"
+      - "LICENSE"
+
+# A newer push to the same ref cancels the older, still-running build.
+concurrency:
+  group: build-iso-${{ github.ref }}
+  cancel-in-progress: true
 
 permissions:
   contents: read

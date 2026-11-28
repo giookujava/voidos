@@ -28,6 +28,7 @@ echo "fetch-tor-browser: reading release index"
 fetch "${INDEX_URL}" "${cache}/downloads.json"
 
 # Extract version, tarball URL and signature URL for linux-x86_64.
+TB_VERSION=""; TB_URL=""; TB_SIG_URL=""
 eval "$(python3 -I - "${cache}/downloads.json" <<'PY'
 import json, re, sys, urllib.parse
 data = json.load(open(sys.argv[1]))
