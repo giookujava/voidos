@@ -53,6 +53,14 @@ jobs:
         # Explicit "shell: bash" runs with -o pipefail, so tee cannot hide a failure.
         shell: bash
         run: sh build/container-build.sh 2>&1 | tee build-output.log
+      - name: Verify ISO checksum (sha256sum -c)
+        shell: bash
+        run: |
+          cd releases/*/
+          sha256sum -c SHA256SUMS
+          iso=$(ls ./*.iso)
+          # Public annotation, so the hash can be compared without log access.
+          echo "::notice title=ISO SHA-256 (built)::$(sha256sum "$iso") - $(stat -c %s "$iso") bytes"
       - name: Publish the end of the build log as an annotation
         if: failure()
         run: |
@@ -89,6 +97,12 @@ jobs:
       - uses: actions/download-artifact@v4
         with:
           name: void-os-iso
+      - name: Verify downloaded ISO against SHA256SUMS (sha256sum -c)
+        shell: bash
+        run: |
+          cd releases/*/
+          sha256sum -c SHA256SUMS
+          echo "::notice title=ISO SHA-256 (verified after artifact transfer)::$(sha256sum ./*.iso)"
       - name: Install QEMU
         run: |
           sudo apt-get update && sudo apt-get install -y --no-install-recommends qemu-system-x86 xorriso
