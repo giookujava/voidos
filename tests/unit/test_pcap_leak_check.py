@@ -91,6 +91,17 @@ class PcapLeakCheckTests(unittest.TestCase):
         results = self.run_check(frames)
         self.assertTrue(any(r.startswith("FAILED") and "IPv6" in r for r in results), results)
 
+    def test_slirp_router_advertisement_is_host_side(self):
+        slirp_v6 = bytes.fromhex("525500000002")
+        frames = self.good_frames() + [eth(slirp_v6, 0x86DD, b"\x60" + b"\x00" * 39)]
+        results = self.run_check(frames)
+        self.assertFalse(any(r.startswith("FAILED") for r in results), results)
+
+    def test_ipv6_failure_names_source_mac(self):
+        frames = self.good_frames() + [eth(RAND, 0x86DD, b"\x60" + b"\x00" * 39)]
+        results = self.run_check(frames)
+        self.assertTrue(any("8a:1b:2c:3d:4e:5f" in r for r in results), results)
+
     def test_offline_mode(self):
         results = self.run_check([], offline=True)
         self.assertTrue(all(r.startswith("PASS") for r in results), results)

@@ -238,15 +238,16 @@ class GuiTest:
             if text:
                 # Click into each field (keyboard focus is not guaranteed for
                 # an autostarted dialog), located by OCR word boxes.
-                self.fill_field(r"^Password$", PASSWORD, "password-dialog")
-                self.fill_field(r"^Confirm$", PASSWORD, "password-dialog")
+                found1 = self.fill_field(r"^Password$", PASSWORD, "password-dialog")
+                found2 = self.fill_field(r"^Confirm$", PASSWORD, "password-dialog")
                 self.qmp.keys("ret")
                 time.sleep(5)
-                self.screen("after-password")
+                after = " ".join(self.screen("after-password").split())[:160]
                 ok = self.wait_serial(r"void-status: overall=[^\r\n]*session_password=protected", 200)
                 self.record(ok, "SR-01 session password set (token consumed)",
                             "void-status: session_password=protected" if ok
-                            else f"last summary: {self.last_summary() or 'none'}")
+                            else f"labels found: Password={found1} Confirm={found2}; "
+                                 f"screen after submit: '{after}'")
 
             # Screen lock
             self.qmp.keys("meta_l", "l")

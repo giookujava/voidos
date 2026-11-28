@@ -25,7 +25,10 @@ import sys
 from collections import Counter
 from typing import Iterator, Tuple
 
-SLIRP_GATEWAY_MAC = "52:55:0a:00:02:02"  # QEMU user-mode networking host side
+SLIRP_GATEWAY_MAC = "52:55:0a:00:02:02"  # QEMU user-mode networking host side (IPv4)
+# libslirp sends from "special" addresses 52:55:xx:xx:xx:xx (IPv4 gateway and
+# IPv6 router advertisements). Frames from that prefix are host-side.
+SLIRP_MAC_PREFIX = "52:55:"
 
 
 def mac(b: bytes) -> str:
@@ -101,7 +104,7 @@ def check(path: str, configured_mac: str, expect_offline: bool = False):
     os_seen = False
     for frame in frames(path):
         src, kind, detail = classify(frame)
-        if not src or src == SLIRP_GATEWAY_MAC:
+        if not src or src.startswith(SLIRP_MAC_PREFIX):
             continue  # host -> guest traffic
         if src != configured_mac:
             os_seen = True  # VOID OS uses a random MAC; firmware uses the hardware one
@@ -117,7 +120,7 @@ def check(path: str, configured_mac: str, expect_offline: bool = False):
         if kind in ("dhcp", "udp", "tcp", "tcp-syn", "icmp"):
             guest_macs.add(src)
         if kind == "ipv6":
-            problems.append("IPv6 frame sent by the guest")
+            problems.append(f"IPv6 frame sent by the guest (source MAC {src})")
         elif kind == "udp":
             problems.append(f"UDP egress outside Tor: {detail}")
         elif kind == "icmp":
