@@ -1,0 +1,4 @@
+# CPU microcode updates (non-free-firmware). Required for several CPU
+# side-channel mitigations (Spectre, MDS, ...) that mds=full,nosmt relies on.
+intel-microcode
+amd64-microcode

@@ -1,0 +1,4 @@
+# Minimum acceptable Tor Browser version (rollback protection for
+# scripts/fetch-tor-browser.sh). Raise this to the bundled version at every
+# VOID OS release so a later build can never ship an older browser.
+14.0

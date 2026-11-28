@@ -138,6 +138,23 @@ cp "${WORK}"/chroot.packages.live "${dest}/${name}.packages" 2>/dev/null || true
 python3 -I "${REPO}/scripts/generate-sbom.py" "${WORK}/chroot/var/lib/dpkg/status" \
 	"${WORK}/config/includes.chroot/etc/void-release" "${dest}/${name}.cdx.json" \
 	"${CACHE}/tor-browser/tor-browser.meta"
+log "Dependency vulnerability scan (Debian Security Tracker)"
+tracker="${CACHE}/debian-security-tracker.json"
+if curl --proto '=https' --tlsv1.2 -fsSL --retry 3 -o "${tracker}" \
+	https://security-tracker.debian.org/tracker/data/json; then
+	if python3 -I "${REPO}/scripts/check-vulnerabilities.py" "${WORK}/chroot/var/lib/dpkg/status" \
+		"${tracker}" "${VOID_DEBIAN_SUITE}" "${dest}/${name}.vulnerabilities.md"; then
+		:
+	else
+		# Not fatal for experimental builds, but a release requires zero
+		# "fix available but not in the image" entries (SECURITY.md).
+		echo "build.sh: WARNING: security fixes exist that are not in this image; see ${name}.vulnerabilities.md" >&2
+	fi
+else
+	echo "build.sh: WARNING: could not download the Debian Security Tracker data; vulnerability scan NOT performed" >&2
+	echo "Vulnerability scan not performed: tracker data unavailable at build time." > "${dest}/${name}.vulnerabilities.md"
+fi
+
 (cd "${dest}" && sha256sum "${name}.iso" "${name}.cdx.json" > SHA256SUMS)
 cp "${WORK}/config/includes.chroot/etc/void-release" "${dest}/void-release"
 

@@ -53,7 +53,7 @@ GOOD_SYSCTL = {
 
 CMDLINE = ("BOOT_IMAGE=/live/vmlinuz boot=live components quiet init_on_alloc=1 "
            "init_on_free=1 slab_nomerge vsyscall=none randomize_kstack_offset=on pti=on "
-           "ipv6.disable=1")
+           "systemd.swap=0 systemd.gpt_auto=0 ipv6.disable=1")
 
 
 class Fixture:

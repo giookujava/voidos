@@ -135,5 +135,24 @@ else
 	ok "default boot entry is amnesic"
 fi
 
+# 11. Boot parameters that void-status verifies must really be on the command line
+checks_py=applications/includes.chroot/usr/lib/void-status/void_status/checks.py
+expected=$(sed -n '/^_EXPECTED_CMDLINE/,/)/p' "${checks_py}" | grep -o '"[^"]*"' | tr -d '"')
+cmdline_params=$(sed -e 's/#.*//' kernel/cmdline.conf)
+cmd_ok=1
+for p in ${expected}; do
+	printf '%s\n' ${cmdline_params} | grep -qx -- "${p}" || { bad "kernel/cmdline.conf lacks ${p} (checked by void-status)"; cmd_ok=0; }
+done
+[ -n "${expected}" ] || { bad "could not read _EXPECTED_CMDLINE from ${checks_py}"; cmd_ok=0; }
+[ "${cmd_ok}" -eq 1 ] && ok "cmdline.conf matches void-status expectations"
+
+# 12. VOID OS never adds setuid/setgid programs
+if grep -rnE 'chmod[[:space:]]+(-[A-Za-z]+[[:space:]]+)*([ugoa]*\+[rwx]*s|[0-7]?[2467][0-7]{3})([[:space:]]|$)' \
+	--include='*.hook.chroot' --include='*.sh' . ; then
+	bad "setuid/setgid chmod found"
+else
+	ok "no setuid/setgid added"
+fi
+
 printf '\nstatic checks: %d passed, %d failed, %d skipped\n' "${pass}" "${fail}" "${skip}"
 [ "${fail}" -eq 0 ]

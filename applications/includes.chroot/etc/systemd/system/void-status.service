@@ -21,7 +21,11 @@ ProtectHome=yes
 PrivateTmp=yes
 PrivateDevices=yes
 ProtectKernelModules=yes
+ProtectKernelTunables=yes
+ProtectKernelLogs=yes
 ProtectControlGroups=yes
+# No PrivateNetwork=: in a private network namespace `nft list ruleset` would
+# show that namespace's (empty) ruleset and the firewall check would be wrong.
 ProtectClock=yes
 ProtectHostname=yes
 RestrictAddressFamilies=AF_UNIX AF_NETLINK

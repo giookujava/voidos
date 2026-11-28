@@ -391,7 +391,8 @@ _EXPECTED_SYSCTL = {
     "fs/suid_dumpable": ("0",),
 }
 _EXPECTED_CMDLINE = ("init_on_alloc=1", "init_on_free=1", "slab_nomerge",
-                     "vsyscall=none", "randomize_kstack_offset=on", "pti=on")
+                     "vsyscall=none", "randomize_kstack_offset=on", "pti=on",
+                     "systemd.swap=0", "systemd.gpt_auto=0")
 
 
 def check_kernel(env: Env, ctx: dict) -> CheckResult:
