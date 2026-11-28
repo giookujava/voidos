@@ -1,9 +1,45 @@
 # VOID OS — პროგრესის ანგარიში
 
-ბოლო განახლება: 2026-11-28, ~12:15 UTC · სტატუსი: **Experimental, აუდიტი არ ჩატარებულა**
+ბოლო განახლება: 2026-11-28, 15:15 UTC · სტატუსი: **Experimental, აუდიტი არ ჩატარებულა**
 
 > სისტემა არ არის „სრულად უსაფრთხო“ ან „გაუტეხავი“. ქვემოთ ცალ-ცალკეა
 > ჩამოთვლილი, რა არის **რეალურად შემოწმებული** და რა — **არა** (§6).
+
+## ★ მიმდინარე მდგომარეობა (2026-11-28, 15:15 UTC)
+
+**Branch-ები (main-ში merge არ მომხდარა — ყველა ცვლილება ტესტირებას ელოდება):**
+
+| Branch | ბოლო commit | ბოლო შედეგი |
+| --- | --- | --- |
+| `main` | `78bd4be` | checks ✅ · ISO ✅ · SHA-256 ✅ · VM offline/online ✅ · BIOS ✅ · UEFI/SB ⚠️ (IPv6 — იხ. ქვემოთ) |
+| `phase2/security` | `b16194e` | ⏳ რეგრესიული run (ISO აწყობა) |
+| `phase3/design` | `86b021c` | checks ✅ · ISO ✅ · ⏳ VM ტესტები + design tour |
+| `phase4/apps` | `ad0ac32` | checks ✅ · ISO ✅ · ⏳ VM ტესტები |
+
+**ახლად დადასტურებული (VM-ში, რეალური შემოწმებით):**
+
+* ✅ **LUKS2 Persistent Storage** — passphrase ჩატვირთვისას, `persistence/encryption/swap = protected` (phase2, run 46154…).
+* ✅ **UEFI firmware ჰიპოთეზა დადასტურდა** — 3 IPv6 frame hardware MAC-ით OS-მდე (OVMF/PXE); VOID OS არაფერს აგზავნის. UEFI ტესტი ✅. რისკი რეალურ კომპიუტერზეც არსებობს → THREAT-MODEL T35 / SECURITY KI-10: firmware-ში network boot (PXE) გამორთეთ.
+* ✅ **Secure Boot ჯაჭვი მუშაობს** (shim → GRUB → kernel ჩაიტვირთა, Tor დაუკავშირდა).
+* ✅ **GNOME იწყება**, SR-01 დიალოგი ჩნდება, lock screen პაროლს ითხოვს და არასწორს უარყოფს.
+* ✅ **setuid inventory** — 15 სტანდარტული Debian ფაილი, `sudo`/`doas`/`pkexec` — არა.
+* ✅ CI: ყველა Action SHA-ზე, base image digest-ზე; არცერთ job-ს ჩაწერის უფლება აღარ აქვს (phase3).
+
+**ღია (დიაგნოსტიკა დამატებულია, შედეგს ველოდები):**
+
+* `privileges=warning` — მიზეზი ჯერ უცნობია (pkexec არ არის; სავარაუდოდ მოულოდნელი ჯგუფი).
+* IPv6 „OS-ის შემდეგ" BIOS/SB-ში — სავარაუდოდ QEMU slirp-ის router advertisement (52:55:… MAC); ტესტი ახლა source MAC-ს აჩვენებს.
+* GUI: session password ველში ვერ იწერება → unlock და Tor Browser-ის ნაბიჯი ამიტომ ვერ სრულდება.
+* Design tour: პირველი artifact არასრული იყო (76 KB) — retry + annotation დამატებულია.
+
+**სქრინშოტები (მხოლოდ GitHub Artifacts, OCR privacy gate):** run
+[46149826451](https://github.com/giookujava/voidos/actions/runs/46149826451) → Artifacts →
+`gui-screenshots` (რეალური GNOME სესია) · `design-screenshots` (არასრული). ახალი სრული ნაკრები —
+phase3 run 46154639307 დასრულების შემდეგ.
+
+**Phase 2 PR:** ჯერ არა — phase2-ის რეგრესიული ტესტები ჯერ უნდა გავიდეს.
+
+---
 
 ## 0. მოკლედ
 
