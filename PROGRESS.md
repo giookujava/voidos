@@ -14,8 +14,11 @@
 გასახსნელად საჭიროა მფლობელის ჩარევა (GitHub-ის შეტყობინება/ელფოსტა, Settings → Billing and
 plans / Actions). მანამდე ახალი შედეგები ვერ მიიღება; ლოკალურად (Windows) ISO/VM ტესტები ვერ ეშვება.
 
+**მფლობელმა მიმართა GitHub Support-ს.** მანამდე ახალი Build-ები არ ეშვება; ყველა commit `[skip ci]`-ით.
+
 მზადაა და push-ილია, Actions-ის აღდგენისთანავე გაეშვება: `phase2/security` `39bba20`,
-`phase3/design` `edf49e7`, `phase3/preview` `8bddde8` (Design Preview workflow).
+`phase3/design` `edf49e7`, `phase3/preview` `7126a5a` (Design Preview + კოდის მიმოხილვის 3 გამოსწორება:
+OCR ტექსტი ყველა სქრინშოტს, GPT დანაყოფი overlay-სთვის, wallpaper-ის ცრუ-დადებითის თავიდან აცილება).
 
 ## ★ მიმდინარე მდგომარეობა (2026-11-28, 15:30 UTC)
 
