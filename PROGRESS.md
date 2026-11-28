@@ -1,6 +1,6 @@
 # VOID OS — პროგრესის ანგარიში
 
-ბოლო განახლება: 2026-11-28, ~11:30 UTC · სტატუსი: **Experimental, აუდიტი არ ჩატარებულა**
+ბოლო განახლება: 2026-11-28, ~11:45 UTC · სტატუსი: **Experimental, აუდიტი არ ჩატარებულა**
 
 > სისტემა არ არის „სრულად უსაფრთხო“ ან „გაუტეხავი“. ყველა დაცვის მექანიზმი
 > **გადაუმოწმებლად** ითვლება, სანამ ISO VM ტესტებს არ გაივლის.
@@ -32,7 +32,17 @@ Phase 2–4 branch-ები **არ არის merge-ილი** `main`-შ�
 | `2ee18be` | წაკითხვადი შეცდომების annotation-ები |
 | `4c987c4` | **ISO build-ის გამოსწორება** (APT წყაროები, იხ. §4) |
 
-**`phase2/security`** — `864e2af` · **`phase3/design`** — `1ddf4da`, `88e418e` · **`phase4/apps`** — `629eab6`
+| `6887a5d` | PROGRESS.md |
+| `0676ad8` | post-build შემოწმების ყალბი დადებითის გასწორება; resolv.conf |
+
+**`phase2/security`** — `864e2af` ✅ CI · **`phase3/design`** — `1ddf4da`, `88e418e` ✅ CI ·
+**`phase4/apps`** — `629eab6` ✅ CI · **`phase1/firmware-boot-tests`** — `1eca41b` ✅ CI
+
+`phase1/firmware-boot-tests` ამატებს ნამდვილ **BIOS / UEFI / UEFI Secure Boot** VM
+ტესტებს (`tests/vm/firmware-boot.sh`) და VM-ის ქსელის **გარე** leak-შემოწმებას pcap-ით
+(`tests/vm/pcap-leak-check.py`: DNS/IPv6/არა-DHCP UDP/ICMP/ნამდვილი MAC). მისი `main`-ში
+merge-ის მცდელობა უარყო უფლებების შემოწმებამ (თქვენი წესი: merge მხოლოდ
+ტესტირების შემდეგ) — **merge თქვენი გადაწყვეტილებაა.**
 
 ## 3. ISO Build-ის მდგომარეობა
 
@@ -43,10 +53,13 @@ Phase 2–4 branch-ები **არ არის merge-ილი** `main`-შ�
 | 3 | `0c90fd6` | გაუქმდა | ახალი push |
 | 4 | `d5f2ad7` | ❌ iso (~8 წთ) | annotation მოიჭრა — მიზეზი ვერ გამოჩნდა |
 | 5 | `2ee18be` | ❌ iso (~8 წთ) | `tor+https` APT წყაროები build-ის დროს (§4) |
-| 6 | `4c987c4` | ⏳ მიმდინარეობს | — |
+| 6 | `4c987c4` | ❌ post-build check | **live-build დასრულდა წარმატებით** („Build completed successfully“); ჩემმა შემოწმებამ grub.cfg-ის კომენტარში სიტყვა `@PLACEHOLDER@` იპოვა (ყალბი დადებითი) |
+| 7 | `0676ad8` | ⏳ მიმდინარეობს | შემოწმება კომენტარებს აღარ ითვალისწინებს; resolv.conf აღარ იშლება chroot-ში |
 
-წარმატებულად გავიდა: unit-ტესტები, static checks, Tor Browser-ის ჩამოტვირთვა
-და **OpenPGP ხელმოწერის შემოწმება**, Debian bootstrap, ყველა პაკეტის ინსტალაცია.
+წარმატებულად გავიდა: unit-ტესტები, static checks (container-ში **10/10, 0 გამოტოვებული**:
+ShellCheck, `nft -c`, `tor --verify-config`, `dconf compile` …), Tor Browser-ის ჩამოტვირთვა
+და **OpenPGP ხელმოწერის შემოწმება**, Debian bootstrap, ყველა პაკეტის ინსტალაცია,
+squashfs და ISO-ს შექმნა (run 6).
 
 ## 4. აღმოჩენილი და გამოსწორებული პრობლემები
 
@@ -88,8 +101,8 @@ Phase 2–4 branch-ები **არ არის merge-ილი** `main`-შ�
 | Negative ტესტები (secret scan, cmdline) | ლოკალურად | ✅ |
 | ISO build | CI | ⏳ |
 | SHA-256 (`sha256sum -c`) | CI, build-ის შემდეგ | ⏳ |
-| VM boot offline / online | CI (QEMU, **BIOS რეჟიმი**) | ⏳ |
-| VM boot **UEFI** | — | ❌ ჯერ არ არის (საჭიროა OVMF ტესტი — დარჩენილი დავალება) |
+| VM boot offline / online (`boot-smoke.sh`) | CI | ⏳ — **შენიშვნა:** kernel პირდაპირ გადაეცემა QEMU-ს, ანუ bootloader-ს **არ** ამოწმებს |
+| VM boot BIOS / UEFI / UEFI Secure Boot (`firmware-boot.sh`) | branch `phase1/firmware-boot-tests` | დაწერილია, unit-ტესტები ✅; ISO-ზე გაშვებას `main`-ში merge სჭირდება |
 | Leak ტესტები ჩატვირთულ სისტემაში | ხელით | არ ჩატარებულა |
 | რეალურ კომპიუტერზე USB boot | თქვენ | არ ჩატარებულა |
 
