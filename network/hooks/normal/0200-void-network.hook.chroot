@@ -1,0 +1,14 @@
+#!/bin/sh
+# VOID OS: enable the fail-closed network stack.
+set -eu
+
+chmod 0755 /usr/lib/void/void-resolv
+
+systemctl enable nftables.service
+systemctl enable void-resolv.service
+systemctl enable tor.service
+systemctl enable NetworkManager.service
+
+# /etc/resolv.conf is generated at boot; make sure no stale resolver from the
+# build host is shipped in the image.
+rm -f /etc/resolv.conf

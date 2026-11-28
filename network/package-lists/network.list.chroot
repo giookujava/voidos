@@ -1,0 +1,15 @@
+# Tor and pluggable transports (bridges for censored networks)
+tor
+torsocks
+obfs4proxy
+snowflake-client
+
+# APT can only reach mirrors through Tor
+apt-transport-tor
+
+# Connection management
+network-manager
+wpasupplicant
+
+# Used by tests/security/in-vm-leak-test.sh and by users via torsocks
+curl

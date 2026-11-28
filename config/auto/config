@@ -1,0 +1,56 @@
+#!/bin/sh
+# VOID OS live-build configuration.
+#
+# Executed by `lb config` inside the work tree that build/build.sh assembles.
+# All variable inputs come from the environment so that this file stays static
+# and reviewable. Do not call this directly; run build/build.sh.
+set -e
+
+: "${VOID_DEBIAN_SUITE:=trixie}"
+: "${VOID_MIRROR:=https://deb.debian.org/debian/}"
+: "${VOID_MIRROR_SECURITY:=https://deb.debian.org/debian-security/}"
+# The running system can only reach the network through Tor (see
+# network/includes.chroot/etc/nftables.conf), so APT inside VOID OS uses
+# apt-transport-tor.
+: "${VOID_MIRROR_BINARY:=tor+https://deb.debian.org/debian/}"
+: "${VOID_MIRROR_BINARY_SECURITY:=tor+https://deb.debian.org/debian-security/}"
+: "${VOID_BOOTAPPEND:?VOID_BOOTAPPEND must be set by build/build.sh}"
+: "${VOID_VERSION:?VOID_VERSION must be set by build/build.sh}"
+
+lb config noauto \
+	--mode debian \
+	--distribution "${VOID_DEBIAN_SUITE}" \
+	--architecture amd64 \
+	--archive-areas "main contrib non-free-firmware" \
+	--security true \
+	--updates true \
+	--backports false \
+	--mirror-bootstrap "${VOID_MIRROR}" \
+	--mirror-chroot "${VOID_MIRROR}" \
+	--mirror-chroot-security "${VOID_MIRROR_SECURITY}" \
+	--mirror-binary "${VOID_MIRROR_BINARY}" \
+	--mirror-binary-security "${VOID_MIRROR_BINARY_SECURITY}" \
+	--apt-recommends false \
+	--apt-indices false \
+	--apt-source-archives false \
+	--linux-flavours amd64 \
+	--firmware-chroot true \
+	--firmware-binary true \
+	--initsystem systemd \
+	--binary-images iso-hybrid \
+	--bootloaders "grub-pc grub-efi" \
+	--uefi-secure-boot enable \
+	--debian-installer none \
+	--memtest none \
+	--win32-loader false \
+	--chroot-squashfs-compression-type xz \
+	--checksums sha256 \
+	--zsync false \
+	--image-name "void-os" \
+	--iso-volume "VOID_OS" \
+	--iso-application "VOID OS ${VOID_VERSION}" \
+	--iso-publisher "VOID OS Project" \
+	--iso-preparer "live-build; VOID OS build/build.sh" \
+	--bootappend-live "${VOID_BOOTAPPEND}" \
+	--cache-packages true \
+	"${@}"

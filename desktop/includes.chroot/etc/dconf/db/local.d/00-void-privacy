@@ -1,0 +1,50 @@
+# VOID OS system-wide GNOME defaults (privacy first).
+
+[org/gnome/desktop/media-handling]
+# Never mount or open disks automatically (internal disks stay untouched).
+automount=false
+automount-open=false
+autorun-never=true
+
+[org/gnome/desktop/privacy]
+remember-recent-files=false
+remember-app-usage=false
+remove-old-temp-files=true
+remove-old-trash-files=true
+report-technical-problems=false
+send-software-usage-stats=false
+# Camera and microphone are off until the user enables them in Settings.
+disable-camera=true
+disable-microphone=true
+
+[org/gnome/system/location]
+enabled=false
+
+[org/gnome/desktop/search-providers]
+disable-external=true
+
+[org/gnome/desktop/screensaver]
+lock-enabled=true
+lock-delay=uint32 0
+
+[org/gnome/desktop/session]
+idle-delay=uint32 300
+
+[org/gnome/desktop/notifications]
+show-in-lock-screen=false
+
+[org/gnome/desktop/interface]
+color-scheme='prefer-dark'
+clock-show-date=true
+clock-show-weekday=true
+
+[org/gnome/desktop/input-sources]
+sources=[('xkb', 'us'), ('xkb', 'ge')]
+
+[org/gnome/desktop/background]
+picture-options='none'
+primary-color='#101010'
+color-shading-type='solid'
+
+[org/gnome/shell]
+favorite-apps=['tor-browser.desktop', 'org.gnome.Nautilus.desktop', 'org.keepassxc.KeePassXC.desktop', 'org.gnome.Console.desktop', 'org.gnome.TextEditor.desktop', 'org.gnome.Settings.desktop']

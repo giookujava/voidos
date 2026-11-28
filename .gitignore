@@ -1,0 +1,18 @@
+# Build work tree and caches (created by build/build.sh)
+/build/work/
+/build/cache/
+/build/logs/
+
+# Release artefacts are published, not committed
+/releases/*
+!/releases/README.md
+
+# Never commit key material
+*.key
+*.gpg
+*.asc
+!docs/**/*.asc
+secring.*
+
+__pycache__/
+*.pyc

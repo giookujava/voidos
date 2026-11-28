@@ -1,0 +1,22 @@
+# GNOME on Wayland, assembled package by package (no gnome-core metapackage:
+# it pulls in online accounts, software store, indexers and other components
+# that contact the network or widen the attack surface).
+gdm3
+gnome-session
+gnome-shell
+gnome-settings-daemon
+gnome-control-center
+xdg-desktop-portal-gnome
+xdg-user-dirs
+xwayland
+gsettings-desktop-schemas
+dconf-cli
+
+# Audio
+pipewire-audio
+wireplumber
+
+# Look and feel (VOID OS branding is layered on top in Phase 3)
+adwaita-icon-theme
+fonts-cantarell
+fonts-dejavu-core

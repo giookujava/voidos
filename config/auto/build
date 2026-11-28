@@ -1,0 +1,9 @@
+#!/bin/sh
+# Executed by `lb build`. Keeps a complete build log for audit purposes.
+set -e
+
+mkdir -p ../logs
+lb build noauto "${@}" 2>&1 | tee "../logs/lb-build-$(date -u +%Y%m%dT%H%M%SZ).log"
+
+# `tee` hides lb's exit status; fail if no image was produced.
+ls ./*.iso >/dev/null 2>&1 || { echo "auto/build: no ISO produced" >&2; exit 1; }

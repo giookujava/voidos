@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" width="128" height="128" role="img" aria-label="VOID OS">
+  <title>VOID OS</title>
+  <!-- Draft mark (Phase 3 will finalise branding): a thin silver ring around an empty centre. -->
+  <circle cx="64" cy="64" r="46" fill="none" stroke="#A8ADB3" stroke-width="6"/>
+  <circle cx="64" cy="64" r="22" fill="none" stroke="#A8ADB3" stroke-width="2" opacity="0.55"/>
+</svg>

@@ -1,0 +1,15 @@
+[Unit]
+Description=VOID OS: send all DNS queries to Tor's DNSPort
+Documentation=file:///usr/share/doc/void-os/ARCHITECTURE.md
+DefaultDependencies=no
+After=local-fs.target
+Before=network-pre.target NetworkManager.service tor.service
+Wants=network-pre.target
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStart=/usr/lib/void/void-resolv
+
+[Install]
+WantedBy=multi-user.target

@@ -1,0 +1,28 @@
+{
+  "name": "Obsidian & Silver",
+  "description": "VOID OS colour tokens. Single source of truth for GTK/libadwaita styles, the GNOME Shell theme, GRUB and the wallpaper (Phase 3).",
+  "colors": {
+    "bg-primary": "#101010",
+    "bg-secondary": "#181818",
+    "surface": "#262626",
+    "accent-silver": "#A8ADB3",
+    "text-primary": "#F5F5F5",
+    "text-secondary": "#90949A",
+    "border": "#303030",
+    "success": "#34C759",
+    "warning": "#FFB340",
+    "error": "#FF453A"
+  },
+  "status-mapping": {
+    "protected": "success",
+    "warning": "warning",
+    "failed": "error",
+    "unverified": "text-secondary",
+    "not_available": "text-secondary",
+    "info": "accent-silver"
+  },
+  "rules": [
+    "No purple as a primary colour, no neon, no 3D, no cyberpunk, minimal gradients.",
+    "Status colours are only used for real check results (void-status), never decoratively."
+  ]
+}

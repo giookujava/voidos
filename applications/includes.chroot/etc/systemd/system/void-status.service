@@ -1,0 +1,33 @@
+[Unit]
+Description=VOID OS privacy status probe
+Documentation=file:///usr/share/doc/void-os/ARCHITECTURE.md
+After=nftables.service tor.service
+
+[Service]
+Type=oneshot
+ExecStart=/usr/lib/void-status/void-status --write /run/void/status.json --summary
+RuntimeDirectory=void
+RuntimeDirectoryMode=0755
+RuntimeDirectoryPreserve=yes
+
+# Sandboxing: the probe only reads system state. It needs CAP_NET_ADMIN to
+# list the nftables ruleset and DAC overrides to read Tor's control cookie and
+# the AppArmor profile list. Re-evaluate with `systemd-analyze security`.
+CapabilityBoundingSet=CAP_NET_ADMIN CAP_DAC_READ_SEARCH CAP_DAC_OVERRIDE CAP_MAC_ADMIN
+NoNewPrivileges=yes
+ProtectSystem=strict
+ReadWritePaths=/run/void
+ProtectHome=yes
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectKernelModules=yes
+ProtectControlGroups=yes
+ProtectClock=yes
+ProtectHostname=yes
+RestrictAddressFamilies=AF_UNIX AF_NETLINK
+RestrictNamespaces=yes
+RestrictRealtime=yes
+LockPersonality=yes
+MemoryDenyWriteExecute=yes
+SystemCallArchitectures=native
+SystemCallFilter=@system-service

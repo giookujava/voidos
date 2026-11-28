@@ -1,0 +1,27 @@
+#!/bin/sh
+# VOID OS: account and permission defaults.
+set -eu
+
+# No root login. There is no root password and no sudo package; the session
+# user has no way to gain root (least privilege). An optional, per-session
+# administration password is planned for the Welcome Screen (ROADMAP.md).
+passwd -l root
+
+# There must be no hidden administrative accounts: fail the build if any
+# account other than root has UID 0.
+extra_uid0=$(awk -F: '$3 == 0 && $1 != "root" { print $1 }' /etc/passwd)
+if [ -n "${extra_uid0}" ]; then
+	echo "0110-void-accounts: unexpected UID 0 account(s): ${extra_uid0}" >&2
+	exit 1
+fi
+
+# Fail the build if sudo slipped in through a dependency.
+if dpkg-query -W -f='${Status}' sudo 2>/dev/null | grep -q 'install ok installed'; then
+	echo "0110-void-accounts: sudo must not be installed" >&2
+	exit 1
+fi
+
+# Private-by-default file permissions for new files and home directories.
+sed -i -E 's/^UMASK[[:space:]]+[0-9]+/UMASK\t\t077/' /etc/login.defs
+sed -i -E 's/^#?HOME_MODE[[:space:]]+[0-9]+/HOME_MODE\t0700/' /etc/login.defs
+grep -q '^HOME_MODE' /etc/login.defs || printf 'HOME_MODE\t0700\n' >> /etc/login.defs

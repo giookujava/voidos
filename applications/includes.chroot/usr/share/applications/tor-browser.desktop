@@ -1,0 +1,11 @@
+[Desktop Entry]
+Type=Application
+Name=Tor Browser
+GenericName=Web Browser
+Comment=Browse the web through the Tor network
+Exec=/usr/local/bin/tor-browser %u
+Icon=/opt/tor-browser/Browser/browser/chrome/icons/default/default128.png
+Terminal=false
+Categories=Network;WebBrowser;
+StartupWMClass=Tor Browser
+MimeType=text/html;x-scheme-handler/http;x-scheme-handler/https;

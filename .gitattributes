@@ -1,0 +1,4 @@
+# Shell scripts, hooks and configs are executed on Linux: never convert to CRLF.
+* text=auto eol=lf
+*.iso binary
+*.png binary

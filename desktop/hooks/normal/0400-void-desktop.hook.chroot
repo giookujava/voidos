@@ -1,0 +1,7 @@
+#!/bin/sh
+# VOID OS: compile GNOME defaults and enable the display manager.
+set -eu
+
+dconf update
+systemctl set-default graphical.target
+systemctl enable gdm3.service 2>/dev/null || systemctl enable gdm.service

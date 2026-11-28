@@ -1,0 +1,17 @@
+# VOID OS build environment (Debian trixie + live-build).
+#
+# Supply chain: for release builds pin the base image by digest, e.g.
+#   podman build --build-arg BASE=docker.io/library/debian@sha256:<digest> ...
+# and record the digest in the release notes.
+ARG BASE=docker.io/library/debian:trixie
+FROM ${BASE}
+
+ENV DEBIAN_FRONTEND=noninteractive
+RUN apt-get update \
+ && apt-get install -y --no-install-recommends \
+      live-build debootstrap ca-certificates curl gnupg dirmngr xz-utils \
+      python3 shellcheck nftables tor dconf-cli git \
+ && rm -rf /var/lib/apt/lists/*
+
+WORKDIR /src
+CMD ["sh", "build/build.sh"]

@@ -1,0 +1,155 @@
+#!/bin/sh
+# Build the VOID OS ISO.
+#
+# Runs as root on Debian trixie (natively, in WSL2, or in the container from
+# build/Containerfile via build/container-build.sh). See BUILD.md.
+#
+# Environment:
+#   VOID_VERSION            release version (default: 0.1.0-experimental)
+#   VOID_CHANNEL            experimental | stable (default: experimental)
+#   VOID_SKIP_TOR_BROWSER=1 build without Tor Browser (offline/dev builds only)
+#   VOID_MIRROR             Debian mirror for the build (default deb.debian.org)
+#   VOID_OUTPUT_UID/GID     chown release artefacts to this user (container builds)
+set -eu
+
+REPO=$(cd "$(dirname "$0")/.." && pwd)
+WORK="${REPO}/build/work"
+CACHE="${REPO}/build/cache"
+OUT="${REPO}/releases"
+
+: "${VOID_VERSION:=0.1.0-experimental}"
+: "${VOID_CHANNEL:=experimental}"
+: "${VOID_DEBIAN_SUITE:=trixie}"
+export VOID_VERSION VOID_CHANNEL VOID_DEBIAN_SUITE
+
+# Module overlay order. Later modules may override files from earlier ones.
+MODULES="config/live-build kernel security network storage desktop branding applications"
+
+log() { printf '\n==> %s\n' "$*"; }
+die() { printf 'build.sh: ERROR: %s\n' "$*" >&2; exit 1; }
+
+[ "$(id -u)" -eq 0 ] || die "must run as root (live-build needs it)"
+command -v lb >/dev/null || die "live-build is not installed (apt install live-build)"
+grep -q "VERSION_CODENAME=${VOID_DEBIAN_SUITE}" /etc/os-release 2>/dev/null ||
+	echo "build.sh: warning: build host is not Debian ${VOID_DEBIAN_SUITE}; use build/container-build.sh for reproducible results" >&2
+
+# --------------------------------------------------------------------------- gates
+log "Running unit tests (a failing test stops the build)"
+python3 -I -m unittest discover -s "${REPO}/tests/unit" -t "${REPO}/tests/unit"
+
+log "Running static checks"
+sh "${REPO}/tests/static/run-static-checks.sh"
+
+# --------------------------------------------------------------------------- work tree
+log "Assembling live-build tree in ${WORK}"
+if [ -d "${WORK}" ]; then
+	(cd "${WORK}" && lb clean --purge >/dev/null 2>&1) || true
+	rm -rf "${WORK}"
+fi
+mkdir -p "${WORK}" "${CACHE}" "${OUT}"
+cp -R "${REPO}/config/auto" "${WORK}/auto"
+chmod 0755 "${WORK}"/auto/*
+
+# Kernel command line from kernel/cmdline.conf (comments and blank lines removed).
+VOID_BOOTAPPEND=$(sed -e 's/#.*//' -e '/^[[:space:]]*$/d' "${REPO}/kernel/cmdline.conf" | tr -s '[:space:]' ' ' | sed 's/ $//')
+export VOID_BOOTAPPEND
+echo "kernel command line: ${VOID_BOOTAPPEND}"
+
+(cd "${WORK}" && lb config)
+
+# Persist package downloads between builds.
+if [ -d "${CACHE}/live-build" ]; then
+	cp -R "${CACHE}/live-build" "${WORK}/cache"
+fi
+
+# Stock grub templates first, then the VOID OS overlay (config/live-build/bootloaders).
+mkdir -p "${WORK}/config/bootloaders"
+cp -R /usr/share/live/build/bootloaders/grub-pc "${WORK}/config/bootloaders/grub-pc"
+
+for module in ${MODULES}; do
+	src="${REPO}/${module}"
+	for part in package-lists hooks includes.chroot includes.binary bootloaders; do
+		if [ -d "${src}/${part}" ]; then
+			mkdir -p "${WORK}/config/${part}"
+			cp -R "${src}/${part}/." "${WORK}/config/${part}/"
+		fi
+	done
+done
+find "${WORK}/config/hooks" -type f -name '*.hook.*' -exec chmod 0755 {} +
+
+# Documentation inside the image.
+mkdir -p "${WORK}/config/includes.chroot/usr/share/doc/void-os"
+for doc in README.md ARCHITECTURE.md SECURITY.md THREAT-MODEL.md CHANGELOG.md LICENSE; do
+	cp "${REPO}/${doc}" "${WORK}/config/includes.chroot/usr/share/doc/void-os/"
+done
+# In-system leak tests (run manually as the session user, see TESTING.md).
+mkdir -p "${WORK}/config/includes.chroot/usr/share/doc/void-os/tests"
+cp "${REPO}/tests/security/in-vm-leak-test.sh" "${WORK}/config/includes.chroot/usr/share/doc/void-os/tests/"
+
+# --------------------------------------------------------------------------- Tor Browser
+TB_VERSION="not included"
+if [ "${VOID_SKIP_TOR_BROWSER:-0}" = "1" ]; then
+	echo "build.sh: WARNING: building WITHOUT Tor Browser (VOID_SKIP_TOR_BROWSER=1)" >&2
+else
+	log "Fetching and verifying the official Tor Browser"
+	sh "${REPO}/scripts/fetch-tor-browser.sh" "${CACHE}/tor-browser" "${WORK}/config/includes.chroot/opt"
+	TB_VERSION=$(sed -n 's/^TB_VERSION=//p' "${CACHE}/tor-browser/tor-browser.meta")
+fi
+
+# --------------------------------------------------------------------------- release metadata
+BUILD_DATE=$(date -u +%Y-%m-%dT%H:%M:%SZ)
+GIT_COMMIT=$(git -C "${REPO}" rev-parse --short HEAD 2>/dev/null || echo unknown)
+cat > "${WORK}/config/includes.chroot/etc/void-release" <<EOF
+VOID_NAME="VOID OS"
+VOID_VERSION="${VOID_VERSION}"
+VOID_CHANNEL="${VOID_CHANNEL}"
+VOID_BUILD_DATE="${BUILD_DATE}"
+VOID_DEBIAN_SUITE="${VOID_DEBIAN_SUITE}"
+VOID_GIT_COMMIT="${GIT_COMMIT}"
+VOID_TOR_BROWSER_VERSION="${TB_VERSION}"
+EOF
+
+# --------------------------------------------------------------------------- build
+log "Running live-build (this takes a while)"
+(cd "${WORK}" && lb build)
+
+iso=$(ls "${WORK}"/*.iso | head -n 1)
+[ -f "${iso}" ] || die "no ISO produced"
+
+log "Post-build verification"
+# 1. No unsubstituted bootloader placeholders.
+if grep -rqE '@[A-Z_]+@' "${WORK}/binary/boot/grub/grub.cfg"; then
+	grep -nE '@[A-Z_]+@' "${WORK}/binary/boot/grub/grub.cfg" >&2
+	die "unsubstituted placeholders in grub.cfg"
+fi
+# 2. Things that must never be in the image.
+for forbidden in sudo openssh-server avahi-daemon cups; do
+	if chroot "${WORK}/chroot" dpkg-query -W -f='${Status}' "${forbidden}" 2>/dev/null | grep -q 'install ok installed'; then
+		die "forbidden package in image: ${forbidden}"
+	fi
+done
+
+# --------------------------------------------------------------------------- artefacts
+name="void-os-${VOID_VERSION}-amd64"
+dest="${OUT}/${VOID_VERSION}"
+mkdir -p "${dest}"
+mv "${iso}" "${dest}/${name}.iso"
+cp "${WORK}"/chroot.packages.live "${dest}/${name}.packages" 2>/dev/null || true
+python3 -I "${REPO}/scripts/generate-sbom.py" "${WORK}/chroot/var/lib/dpkg/status" \
+	"${WORK}/config/includes.chroot/etc/void-release" "${dest}/${name}.cdx.json" \
+	"${CACHE}/tor-browser/tor-browser.meta"
+(cd "${dest}" && sha256sum "${name}.iso" "${name}.cdx.json" > SHA256SUMS)
+cp "${WORK}/config/includes.chroot/etc/void-release" "${dest}/void-release"
+
+# Keep the package cache for the next build.
+rm -rf "${CACHE}/live-build"
+[ -d "${WORK}/cache" ] && cp -R "${WORK}/cache" "${CACHE}/live-build"
+
+if [ -n "${VOID_OUTPUT_UID:-}" ]; then
+	chown -R "${VOID_OUTPUT_UID}:${VOID_OUTPUT_GID:-${VOID_OUTPUT_UID}}" "${OUT}" "${REPO}/build/logs" 2>/dev/null || true
+fi
+
+log "Done"
+cat "${dest}/SHA256SUMS"
+echo "ISO: ${dest}/${name}.iso"
+echo "This is an EXPERIMENTAL, unaudited build. See SECURITY.md."

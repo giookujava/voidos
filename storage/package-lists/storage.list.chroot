@@ -1,0 +1,7 @@
+# LUKS2 encrypted persistence. cryptsetup-initramfs puts cryptsetup into the
+# initramfs so live-boot can unlock the persistence volume
+# (boot option: persistence persistence-encryption=luks).
+cryptsetup
+cryptsetup-initramfs
+e2fsprogs
+parted

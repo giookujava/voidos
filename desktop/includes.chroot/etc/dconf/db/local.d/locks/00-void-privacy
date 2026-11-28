@@ -1,0 +1,4 @@
+# Settings users cannot change: reporting/telemetry stays off.
+/org/gnome/desktop/privacy/report-technical-problems
+/org/gnome/desktop/privacy/send-software-usage-stats
+/org/gnome/system/location/enabled

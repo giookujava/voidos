@@ -1,0 +1,15 @@
+#!/bin/sh
+# VOID OS: install permissions for bundled tools and enable the status probe.
+set -eu
+
+chmod 0755 /usr/local/bin/tor-browser
+chmod 0755 /usr/lib/void-status/void-status
+ln -sf /usr/lib/void-status/void-status /usr/local/bin/void-status
+
+# Tor Browser (if bundled) is root-owned and read-only for users.
+if [ -d /opt/tor-browser ]; then
+	chown -R root:root /opt/tor-browser
+	chmod -R u+rwX,go+rX,go-w /opt/tor-browser
+fi
+
+systemctl enable void-status.timer

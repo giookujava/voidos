@@ -1,0 +1,23 @@
+# VOID OS base system. Recommends are disabled (--apt-recommends false), so
+# every package here is deliberate. Keep this list minimal: each package is
+# attack surface.
+
+# Live system
+live-boot
+live-config
+live-config-systemd
+user-setup
+systemd-sysv
+dbus
+dbus-user-session
+
+# Locale / keyboard
+locales
+console-setup
+keyboard-configuration
+
+# Trust anchors for TLS (used through Tor)
+ca-certificates
+
+# Required by void-status (diagnostics are written in Python, stdlib only)
+python3

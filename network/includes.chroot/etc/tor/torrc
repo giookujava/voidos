@@ -1,0 +1,34 @@
+## VOID OS system Tor configuration.
+##
+## Debian's /usr/share/tor/tor-service-defaults-torrc (loaded first by
+## tor@default.service) provides DataDirectory, User debian-tor, the control
+## socket /run/tor/control and cookie authentication. Lines here override it.
+##
+## Do not weaken Tor's security mechanisms here without an independent
+## technical review (see SECURITY.md).
+
+## General-purpose SOCKS port (APT via apt-transport-tor, torsocks).
+## Streams to different destinations use different circuits.
+SocksPort 127.0.0.1:9050 IsolateDestAddr IsolateDestPort
+
+## Tor Browser SOCKS port. Tor Browser isolates first-party domains through
+## SOCKS credentials; "New Identity" therefore also means new circuits.
+SocksPort 127.0.0.1:9150 IsolateSOCKSAuth KeepAliveIsolateSOCKSAuth
+
+## Name resolution for the whole system goes through Tor
+## (/etc/resolv.conf -> 127.0.0.1, written by void-resolv.service).
+DNSPort 127.0.0.1:53
+
+## IPv6 is disabled system-wide.
+ClientUseIPv6 0
+ClientPreferIPv6ORPort 0
+
+## The live system runs from RAM; avoid needless writes anyway.
+AvoidDiskWrites 1
+
+## Bridges for censored networks (obfs4proxy and snowflake-client are
+## installed). A bridge configuration UI is planned (ROADMAP.md, Phase 4).
+## Example, to be filled with bridges from https://bridges.torproject.org/ :
+# UseBridges 1
+# ClientTransportPlugin obfs4 exec /usr/bin/obfs4proxy
+# Bridge obfs4 <IP:PORT> <FINGERPRINT> cert=<CERT> iat-mode=0

@@ -1,0 +1,7 @@
+# Mandatory access control
+apparmor
+apparmor-utils
+apparmor-profiles
+
+# Firewall (ruleset lives in network/)
+nftables

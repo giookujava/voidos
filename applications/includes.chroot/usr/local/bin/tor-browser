@@ -1,0 +1,48 @@
+#!/bin/sh
+# Launch the official Tor Browser against the VOID OS system Tor daemon.
+#
+# The browser itself is unmodified: VOID OS only (1) keeps the install
+# read-only in /opt/tor-browser, (2) keeps the profile in the user's RAM-backed
+# home directory, and (3) tells Tor Browser not to start its own tor, because
+# the firewall only lets the system Tor daemon (user debian-tor) reach the
+# network. Tor Browser's privacy settings are left at their defaults.
+set -eu
+
+TBB=/opt/tor-browser/Browser
+PROFILE_ROOT="${HOME}/.tor-browser"
+PROFILE="${PROFILE_ROOT}/profile.default"
+
+if [ ! -d "${TBB}" ]; then
+	msg="Tor Browser is not available in this VOID OS build."
+	if command -v zenity >/dev/null 2>&1; then
+		zenity --error --title="Tor Browser" --text="${msg}" || true
+	fi
+	echo "tor-browser: ${msg}" >&2
+	exit 1
+fi
+
+if [ ! -d "${PROFILE}" ]; then
+	umask 077
+	mkdir -p "${PROFILE_ROOT}"
+	shipped="${TBB}/TorBrowser/Data/Browser/profile.default"
+	if [ -d "${shipped}" ]; then
+		cp -R "${shipped}" "${PROFILE}"
+	else
+		mkdir -p "${PROFILE}"
+	fi
+fi
+
+# Use the system Tor (SocksPort 127.0.0.1:9150 IsolateSOCKSAuth, /etc/tor/torrc).
+export TOR_SKIP_LAUNCH=1
+export TOR_SKIP_CONTROLPORTTEST=1
+export TOR_SOCKS_HOST=127.0.0.1
+export TOR_SOCKS_PORT=9150
+
+if [ -x "${TBB}/firefox.real" ]; then
+	browser="${TBB}/firefox.real"
+else
+	browser="${TBB}/firefox"
+fi
+
+cd "${TBB}"
+exec "${browser}" --class "Tor Browser" -profile "${PROFILE}" "$@"

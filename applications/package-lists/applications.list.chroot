@@ -1,0 +1,14 @@
+# Pre-installed applications. Keep minimal: every package is attack surface.
+# Tor Browser is NOT a Debian package: scripts/fetch-tor-browser.sh downloads
+# the official release and verifies its OpenPGP signature at build time.
+
+# Password manager. In Debian trixie "keepassxc" is the build without
+# network features (no browser integration, no favicon downloads).
+keepassxc
+
+nautilus
+gnome-console
+gnome-text-editor
+evince
+gnome-calculator
+gnome-system-monitor

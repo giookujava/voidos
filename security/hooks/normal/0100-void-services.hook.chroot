@@ -1,0 +1,26 @@
+#!/bin/sh
+# VOID OS: reduce running services to the minimum and never use swap.
+set -eu
+
+# Unencrypted swap could write RAM contents (keys, documents) to disk.
+systemctl mask swap.target
+
+# Services that broadcast identity on the LAN, talk to the network outside
+# Tor, or are simply unnecessary on an amnesic desktop. Masking a unit that is
+# not installed is harmless and protects against it being pulled in later.
+for unit in \
+	avahi-daemon.service avahi-daemon.socket \
+	cups.service cups.socket cups-browsed.service \
+	bluetooth.service \
+	ModemManager.service \
+	ssh.service sshd.service \
+	systemd-timesyncd.service \
+	apt-daily.timer apt-daily-upgrade.timer \
+	man-db.timer e2scrub_all.timer fstrim.timer \
+	geoclue.service \
+	packagekit.service
+do
+	systemctl mask "${unit}"
+done
+
+systemctl enable apparmor.service
